@@ -1,21 +1,44 @@
 "use client";
 
-import { Tag, ChevronLeft } from "lucide-react";
+import { Sparkles, ArrowLeft } from "lucide-react";
 
-export function PromoBanner() {
+interface PromoBannerProps {
+  onStartDesign?: () => void;
+}
+
+export function PromoBanner({ onStartDesign }: PromoBannerProps) {
   return (
-    <section className="mx-4 mb-5">
-      <div className="bg-gradient-to-l from-[oklch(0.62_0.12_48)] to-[oklch(0.72_0.13_70)] rounded-2xl p-4 flex items-center gap-4">
-        <div className="w-12 h-12 bg-white/20 rounded-2xl flex items-center justify-center shrink-0">
-          <Tag size={22} className="text-white" />
+    <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#2C1810] via-[#3D2414] to-[#5C3A21] text-[#F9F6F0] p-6 sm:p-8 shadow-md border border-[#C88A4B]/40">
+      <div className="max-w-2xl space-y-4">
+        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-[#D4AF37]/40 text-xs font-bold text-[#F5D77F]">
+          <Sparkles className="w-3.5 h-3.5 text-[#D4AF37]" />
+          <span>تصنيع دمياطي أصيل</span>
         </div>
-        <div className="flex-1">
-          <p className="text-white text-sm font-bold mb-0.5">عرض حصري للأعضاء الجدد</p>
-          <p className="text-white/80 text-xs">خصم 15% على أول طلب — استخدم كود: TAMCO15</p>
+
+        <h2 className="text-2xl sm:text-3xl font-extrabold leading-snug">
+          أثاثك الفاخر بمقاسات غرفتك الحقيقية
+        </h2>
+
+        <p className="text-sm text-[#E6DCD3] leading-relaxed">
+          صمّم غرفتك بالذكاء الاصطناعي وتابع تصنيعها خطوة بخطوة من قلب ورش دمياط لباب منزلك.
+        </p>
+
+        <div className="pt-1">
+          <button
+            type="button"
+            onClick={() => {
+              if (onStartDesign) {
+                onStartDesign();
+              } else {
+                document.getElementById("studio")?.scrollIntoView({ behavior: "smooth" });
+              }
+            }}
+            className="inline-flex items-center gap-2 bg-[#05C3A2] hover:bg-[#04A88B] text-white font-extrabold text-sm px-6 py-3 rounded-full shadow-md transition active:scale-95"
+          >
+            <span>ابدأ تصميم غرفتك الآن</span>
+          <ArrowLeft className="w-4 h-4 rtl:rotate-0 ltr:rotate-180" />
+          </button>
         </div>
-        <a href="#catalog" className="shrink-0 text-white">
-          <ChevronLeft size={18} />
-        </a>
       </div>
     </section>
   );

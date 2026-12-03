@@ -1,325 +1,334 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import Link from "next/link";
-import {
-  ProductItem,
-  OrderTrackingItem,
-  DEFAULT_PRODUCTS,
-  TRACKING_STAGES,
-  INITIAL_ORDERS,
-} from "./tamcoData";
-import { LANG_TEXT } from "./tamcoLang";
+import { Header } from "../components/tamco/header";
+import { PromoBanner } from "../components/tamco/promo-banner";
+import { HeroSection } from "../components/tamco/hero-section";
 
-export default function TamcoUnifiedApp() {
-  const [lang, setLang] = useState<"ar" | "en">("ar");
-  const t = LANG_TEXT[lang];
+import { FeaturedProducts, Product } from "../components/tamco/featured-products";
+import { DesignStudioSection } from "../components/tamco/design-studio-section";
+import { ProductDetailModal } from "../components/tamco/product-detail-modal";
+import { CartModal } from "../components/tamco/cart-modal";
+import { BottomNav } from "../components/tamco/bottom-nav";
+import { PaidAdsBoard } from "../components/tamco/paid-ads-board";
+import { TrustBar } from "../components/tamco/trust-bar";
+import { ContactComplaints } from "../components/tamco/contact-complaints";
+import { SmartContractSection } from "../components/tamco/smart-contract-section";
+import { PaymentMethodsSection } from "../components/tamco/payment-methods-section";
+import { ManufacturingSection } from "../components/tamco/manufacturing-section";
+import { OrdersTracking } from "../components/tamco/orders-tracking";
+import { ProfileOrdersSection } from "../components/tamco/profile-orders-section";
+import { TamcoAssistant } from "../components/tamco/tamco-assistant";
+import { SocialShare } from "../components/tamco/social-share";
+import { OrderTrackingItem, TRACKING_STAGES, INITIAL_ORDERS } from "./tamcoData";
+import { getPiClient } from "../lib/pi-mock";
 
-  const [tab, setTab] = useState("store");
-  const [products, setProducts] = useState<ProductItem[]>(DEFAULT_PRODUCTS);
-  const [isPro, setIsPro] = useState(false);
-  const [msg, setMsg] = useState("");
+interface CartItem {
+  product: Product;
+  quantity: number;
+}
+
+export default function HomePage() {
+  const [activeTab, setActiveTab] = useState<string>("home");
+  const [selectedCategory, setSelectedCategory] = useState<string>("all");
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [cartItems, setCartItems] = useState<CartItem[]>([]);
+  const [isCartOpen, setIsCartOpen] = useState<boolean>(false);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [orders, setOrders] = useState<OrderTrackingItem[]>(INITIAL_ORDERS);
-
-  const [w, setW] = useState("200");
-  const [h, setH] = useState("90");
-  const [d, setD] = useState("85");
-  const [wood, setWood] = useState("\u062e\u0634\u0628 \u0632\u0627\u0646 \u0637\u0628\u064a\u0639\u064a");
-  const [color, setColor] = useState("\u062c\u0648\u0632 \u062f\u0627\u0641\u0626 \u0645\u0637");
-
-  const [title, setTitle] = useState("");
-  const [dims, setDims] = useState("");
-  const [payMode, setPayMode] = useState("\u062f\u0641\u0639 50% \u0645\u0642\u062f\u0645 \u0648 50% \u0639\u0646\u062f \u0627\u0644\u0634\u062d\u0646");
-
-  const [pName, setPName] = useState("");
-  const [pType, setPType] = useState("\u0648\u0631\u0634\u0629 \u062a\u0635\u0646\u064a\u0639 \u0623\u062b\u0627\u062b");
-  const [pSpec, setPSpec] = useState("");
-  const [pDone, setPDone] = useState(false);
-  
+  const [isPro, setIsPro] = useState<boolean>(false);
+  const [piStatus, setPiStatus] = useState<string>("");
 
   useEffect(() => {
-    const saved = localStorage.getItem("tamco-products");
-    if (saved) {
+    if (localStorage.getItem("tamco_pro") === "true") {
+      setIsPro(true);
+    }
+    const savedOrders = localStorage.getItem("tamco_orders");
+    if (savedOrders) {
       try {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) setProducts(parsed);
+        setOrders(JSON.parse(savedOrders));
       } catch {}
     }
-    if (localStorage.getItem("tamco_3d_pro") === "true") setIsPro(true);
-
-    const initPi = () => {
-      const piSDK = (window as any).Pi;
-      if (piSDK && typeof piSDK.init === "function") {
-        try {
-          piSDK.init({ version: "2.0", sandbox: true });
-        } catch {}
-      }
-    };
-    initPi();
-    const timer = setTimeout(initPi, 1500);
-    return () => clearTimeout(timer);
   }, []);
 
-  // دالة مساعدة لمعالجة الدفع عبر شبكة باي
+  const openStudioFromTop = () => {
+    setActiveTab("studio");
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
+  const handleSelectCategory = (catId: string) => {
+    setSelectedCategory(catId);
+    setActiveTab("catalog");
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
+  const addNewOrder = (productName: string, prefix = "ORD") => {
+    const newOrder: any = {
+      id: `${prefix}-${Date.now().toString().slice(-4)}`,
+      productName,
+      stageIndex: 0,
+      status: TRACKING_STAGES.at ? TRACKING_STAGES.at(0) : "Design Review",
+      updatedAt: new Date().toISOString().split("T").at(0),
+    };
+    const updatedOrders = [newOrder, ...orders];
+    setOrders(updatedOrders);
+    localStorage.setItem("tamco_orders", JSON.stringify(updatedOrders));
+  };
+
   const executePiPayment = async (
     amount: number,
     memo: string,
     metadata: Record<string, any>,
-    onSuccess: (txid: string) => void
+    onSuccess: () => void
   ) => {
-    setMsg("جاري الاتصال بمحفظة باي...");
-    try {
-      const piSDK = (window as any).Pi;
-      if (!piSDK) {
-        setMsg("يرجى فتح التطبيق من داخل متصفح باي (Pi Browser).");
-        return;
-      }
+    const piClient = getPiClient();
 
-      // تهيئة الحزمة وتسجيل الدخول مع معالجة أي دفعة معلقة
-      piSDK.init({ version: "2.0", sandbox: true });
-      await piSDK.authenticate(["username", "payments"], async (incomplete: any) => {
-        if (incomplete?.identifier) {
+    try {
+      piClient.init({ version: "2.0", sandbox: true });
+      setPiStatus("Connecting to Pi Wallet...");
+
+      await piClient.authenticate(
+        ["payments"],
+        async (incompletePayment: any) => {
           await fetch("/api/pi/complete", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              paymentId: incomplete.identifier,
-              txid: incomplete.transaction?.txid || "",
+              paymentId: incompletePayment.identifier,
+              txid: incompletePayment.transaction?.txid || "",
             }),
           });
         }
-      });
+      );
 
-      // إنشاء الدفعة الرسمية
-      piSDK.createPayment(
+      piClient.createPayment(
         { amount, memo, metadata },
         {
           onReadyForServerApproval: async (paymentId: string) => {
-            setMsg("جاري اعتماد المعاملة من السيرفر...");
+            setPiStatus("Approving transaction...");
             await fetch("/api/pi/approve", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ paymentId }),
             });
           },
-          onReadyForServerCompletion: async (paymentId: string, txid: string) => {
+          onReadyForServerCompletion: async (
+            paymentId: string,
+            txid: string
+          ) => {
+            setPiStatus("Completing transaction...");
             await fetch("/api/pi/complete", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ paymentId, txid }),
             });
-            onSuccess(txid);
+            setPiStatus("Transaction completed successfully!");
+            onSuccess();
           },
-          onCancel: () => setMsg("تم إلغاء عملية الدفع."),
-          onError: (err: any) => setMsg("خطأ في الدفع: " + (err?.message || "تعذر الإتمام")),
+          onCancel: () => setPiStatus("Transaction cancelled."),
+          onError: (error: Error) =>
+            setPiStatus(`Transaction error: ${error.message}`),
         }
       );
     } catch (err: any) {
-      setMsg("تعذر الاتصال بشبكة باي: " + (err?.message || "تأكد من الصلاحيات"));
+      setPiStatus(`Authentication error: ${err?.message || "Unknown error"}`);
     }
   };
+  const handleAddToCart = (product: Product) => {
+    setCartItems((prev) => {
+      const existing = prev.find((item) => item.product.id === product.id);
+      if (existing) {
+        return prev.map((item) =>
+          item.product.id === product.id
+            ? { ...item, quantity: item.quantity + 1 }
+            : item
+        );
+      }
+      return [...prev, { product, quantity: 1 }];
+    });
+  };
 
-  // 1. تفعيل اشتراك 3D Pro (البديل الصحيح لـ createSubscription)
-  const handleSubscribe = async () => {
-    await executePiPayment(
-      5, // قيمة الاشتراك بعملة Pi
-      "TAMCO 3D Studio Monthly Plan",
-      { plan: "monthly", serviceId: "363" },
-      (txid) => {
-        localStorage.setItem("tamco_3d_pro", "true");
+  const handleUpdateQty = (productId: number, delta: number) => {
+    setCartItems((prev) =>
+      prev
+        .map((item) =>
+          item.product.id === productId
+            ? { ...item, quantity: item.quantity + delta }
+            : item
+        )
+        .filter((item) => item.quantity > 0)
+    );
+  };
+
+  const handleRemoveFromCart = (productId: number) => {
+    setCartItems((prev) =>
+      prev.filter((item) => item.product.id !== productId)
+    );
+  };
+
+  const totalCartCount = cartItems.reduce((sum, i) => sum + i.quantity, 0);
+  const totalCartAmount = cartItems.reduce(
+    (sum, i) => sum + i.product.price * i.quantity,
+    0
+  );
+
+  const handleCartPiCheckout = () => {
+    if (totalCartAmount <= 0) return;
+    executePiPayment(
+      Number(totalCartAmount.toFixed(2)),
+      `Tamco Store Order (${totalCartCount} items)`,
+      { type: "cart_checkout", items: cartItems.map((i) => i.product.name) },
+      () => {
+        addNewOrder(
+          cartItems.map((i) => i.product.name).join(", "),
+          "ORD"
+        );
+        setCartItems([]);
+        setIsCartOpen(false);
+        setActiveTab("profile");
+      }
+    );
+  };
+
+  const handleUpgradePro = () => {
+    executePiPayment(
+      10,
+      "Tamco 3D Studio Pro Subscription",
+      { type: "pro_subscription" },
+      () => {
         setIsPro(true);
-        setMsg(`تم تفعيل اشتراك 3D Pro بنجاح! (${txid.slice(0, 8)}...)`);
+        localStorage.setItem("tamco_pro", "true");
       }
     );
   };
 
-  const sendToContract = () => {
-    setTitle(`Custom 3D (${wood})`);
-    setDims(`${w}cm x ${h}cm x ${d}cm`);
-    setTab("contract");
-    setMsg("3D specs transferred to contract.");
+  const heroProps: any = {
+    onStartStudio: openStudioFromTop,
+    onOpenStudio: openStudioFromTop,
   };
 
-  const createOrder = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!title || !dims) return;
-
-    const selectedProduct = products.find((p) => p.name === title);
-    const totalPrice = selectedProduct ? Number(selectedProduct.price) || 10 : 10;
-    const isSplit = payMode.includes("50%");
-    const amountToPay = isSplit ? Number((totalPrice * 0.5).toFixed(4)) : totalPrice;
-
-    await executePiPayment(
-      amountToPay,
-      `Tamco Contract: ${title} (${isSplit ? "50% Deposit" : "Full Payment"})`,
-      { title, dims, wood, color, payMode },
-      (txid) => {
-        const newOrd: OrderTrackingItem = {
-          id: `TMC-${Math.floor(100 + Math.random() * 900)}`,
-          title,
-          woodType: wood,
-          dimensions: dims,
-          finishing: color,
-          paymentPlan: payMode,
-          currentStage: 1,
-          trackingNumber: `TRK-${txid.slice(0, 8).toUpperCase()}`,
-        };
-        setOrders([newOrd, ...orders]);
-        setTitle("");
-        setDims("");
-        setTab("tracking");
-        setMsg("Smart Contract and payment verified successfully!");
-      }
-    );
+  const categoriesProps: any = {
+    selectedCategory,
+    onSelectCategory: handleSelectCategory,
   };
 
-
-  const inp = { width: "100%", padding: "10px", borderRadius: "8px", border: "1px solid #d5c7be" };
-  const btn = { backgroundColor: "#5c3d2e", color: "#fff", border: "none", padding: "12px 18px", borderRadius: "8px", fontWeight: "bold", cursor: "pointer" };
+  const featuredProps: any = {
+    selectedCategory,
+    searchQuery,
+    onAddToCart: handleAddToCart,
+    onProductClick: (product: Product) => setSelectedProduct(product),
+  };
 
   return (
-    <div dir={t.dir} style={{ backgroundColor: "#fcfaf8", minHeight: "100vh", color: "#2d241e", fontFamily: "sans-serif", paddingBottom: "85px" }}>
-      <header style={{ backgroundColor: "#5c3d2e", color: "#fff", padding: "16px 20px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
-        <div>
-          <h1 style={{ margin: 0, fontSize: "19px" }}>{t.title}</h1>
-          <span style={{ fontSize: "12px", color: "#e6d7ce" }}>{t.subtitle}</span>
+    <div className="min-h-screen bg-[#F9F6F0] text-[#5C3A21] pb-24">
+      <Header
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        cartCount={totalCartCount}
+        onOpenCart={() => setIsCartOpen(true)}
+        onCartClick={() => setIsCartOpen(true)}
+        onSearchClick={() => setActiveTab("catalog")}
+        onSelectTab={(tab) => setActiveTab(tab)}
+      />
+
+      {piStatus && (
+        <div className="bg-amber-500/15 border-b border-amber-500/30 px-4 py-2 text-center text-sm font-medium text-[#5C3A21]">
+          {piStatus}
         </div>
-        <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
-          <button onClick={() => setLang(lang === "ar" ? "en" : "ar")} style={{ backgroundColor: "#e6d7ce", color: "#5c3d2e", border: "none", padding: "5px 10px", borderRadius: "8px", fontSize: "12px", fontWeight: "bold", cursor: "pointer" }}>
-            {t.langBtn}
-          </button>
-          <span style={{ backgroundColor: "#065439", padding: "5px 10px", borderRadius: "16px", fontSize: "11px", fontWeight: "bold" }}>
-            {isPro ? t.proActive : t.testnetReady}
-          </span>
-          <Link href="/admin" style={{ backgroundColor: "#fff", color: "#5c3d2e", padding: "5px 10px", borderRadius: "8px", fontSize: "12px", fontWeight: "bold", textDecoration: "none" }}>
-            {t.adminBtn}
-          </Link>
-        </div>
-      </header>
+      )}
 
-      {msg && <div style={{ backgroundColor: "#065439", color: "#fff", padding: "10px", textAlign: "center", fontSize: "14px" }}>{msg}</div>}
+      <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-4 space-y-6">
+        {activeTab === "home" && (
+          <>
+            <PromoBanner />
 
-      <main style={{ padding: "20px 16px", maxWidth: "1050px", margin: "0 auto" }}>
-        {tab === "store" && (
-          <div>
-            <h2 style={{ color: "#5c3d2e", marginTop: 0 }}>{t.storeTitle}</h2>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: "16px" }}>
-              {products.map((p) => (
-                <div key={p.id} style={{ backgroundColor: "#fff", padding: "18px", borderRadius: "12px", border: "1px solid #eadfd8" }}>
-                  <div style={{ height: "110px", backgroundColor: "#f4ede8", borderRadius: "8px", display: "flex", alignItems: "center", justifyContent: "center", color: "#5c3d2e", fontWeight: "bold", marginBottom: "10px" }}>
-                    {p.category || "TAMCO"}
-                  </div>
-                  <h3 style={{ margin: "6px 0", fontSize: "16px" }}>{p.name}</h3>
-                  <p style={{ color: "#065439", fontWeight: "bold", margin: "6px 0 12px" }}>{p.price}</p>
-                  <button onClick={() => { setTitle(p.name); setDims("Standard Size"); setTab("contract"); }} style={{ ...btn, width: "100%" }}>
-                    {t.orderBtn}
-                  </button>
-                </div>
-              ))}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+              <HeroSection {...heroProps} />
+              <PaidAdsBoard />
             </div>
+
+            <div id="products" className="space-y-6">
+              
+              <FeaturedProducts {...featuredProps} />
+            </div>
+
+            <div id="studio" className="space-y-6">
+              <DesignStudioSection />
+              <SmartContractSection
+                isPro={isPro}
+                onUpgradePro={handleUpgradePro}
+                onExecutePayment={executePiPayment}
+                onOrderCreated={(name) => addNewOrder(name, "CNT")}
+              />
+            </div>
+
+            <PaymentMethodsSection />
+            <ManufacturingSection />
+            <OrdersTracking />
+            <TrustBar />
+
+            <div id="contact" className="space-y-4">
+              <ContactComplaints />
+              <SocialShare />
+            </div>
+          </>
+        )}
+
+        {activeTab === "catalog" && (
+          <div className="pt-2 space-y-6">
+            
+            <FeaturedProducts {...featuredProps} />
           </div>
         )}
 
-        {tab === "studio" && (
-          <div style={{ backgroundColor: "#fff", padding: "20px", borderRadius: "14px", border: "1px solid #eadfd8" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "10px", marginBottom: "16px" }}>
-              <h2 style={{ color: "#5c3d2e", margin: 0 }}>{t.studioTitle}</h2>
-              <button onClick={handleSubscribe} style={{ ...btn, backgroundColor: "#065439" }}>
-                {isPro ? t.subActiveBtn : t.subBtn}
-              </button>
-            </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: "12px", marginBottom: "16px" }}>
-              <div><label>{t.width}</label><input type="number" value={w} onChange={(e) => setW(e.target.value)} style={inp} /></div>
-              <div><label>{t.height}</label><input type="number" value={h} onChange={(e) => setH(e.target.value)} style={inp} /></div>
-              <div><label>{t.depth}</label><input type="number" value={d} onChange={(e) => setD(e.target.value)} style={inp} /></div>
-              <div><label>{t.wood}</label><input type="text" value={wood} onChange={(e) => setWood(e.target.value)} style={inp} /></div>
-              <div><label>{t.color}</label><input type="text" value={color} onChange={(e) => setColor(e.target.value)} style={inp} /></div>
-            </div>
-            <div style={{ backgroundColor: "#2d241e", color: "#fff", padding: "24px", borderRadius: "10px", textAlign: "center", marginBottom: "16px" }}>
-              <h3 style={{ margin: "0 0 8px" }}>3D: {wood} | {color}</h3>
-              <p style={{ margin: 0, color: "#8ee0be" }}>{w}cm x {h}cm x {d}cm</p>
-            </div>
-            <button onClick={sendToContract} style={{ ...btn, backgroundColor: "#065439", width: "100%" }}>
-              {t.send3dBtn}
-            </button>
+        {activeTab === "studio" && (
+          <div className="space-y-6">
+            <DesignStudioSection />
+            <SmartContractSection
+              isPro={isPro}
+              onUpgradePro={handleUpgradePro}
+              onExecutePayment={executePiPayment}
+              onOrderCreated={(name) => addNewOrder(name, "CNT")}
+            />
           </div>
         )}
 
-        {tab === "contract" && (
-          <div style={{ backgroundColor: "#fff", padding: "20px", borderRadius: "14px", border: "1px solid #eadfd8" }}>
-            <h2 style={{ color: "#5c3d2e", marginTop: 0 }}>{t.contractTitle}</h2>
-            <form onSubmit={createOrder} style={{ display: "grid", gap: "12px" }}>
-              <input type="text" required placeholder="Project / Furniture Name" value={title} onChange={(e) => setTitle(e.target.value)} style={inp} />
-              <input type="text" required placeholder="Dimensions (e.g., 240x210x60 cm)" value={dims} onChange={(e) => setDims(e.target.value)} style={inp} />
-              <input type="text" placeholder={t.wood} value={wood} onChange={(e) => setWood(e.target.value)} style={inp} />
-              <input type="text" placeholder={t.color} value={color} onChange={(e) => setColor(e.target.value)} style={inp} />
-              <select value={payMode} onChange={(e) => setPayMode(e.target.value)} style={inp}>
-                <option value="50% Split Payment">50% Split Payment</option>
-                <option value="100% Full Pi Payment">100% Full Pi Payment</option>
-              </select>
-              <button type="submit" style={btn}>{t.issueBtn}</button>
-            </form>
+        {activeTab === "favorites" && (
+          <div className="max-w-5xl mx-auto py-4">
+            <FeaturedProducts {...featuredProps} />
           </div>
         )}
 
-        
-{tab === "tracking" && (
-          <div style={{ display: "grid", gap: "16px" }}>
-            <h2 style={{ color: "#5c3d2e", margin: 0 }}>{t.trackingTitle}</h2>
-            {orders.map((o) => (
-              <div key={o.id} style={{ backgroundColor: "#fff", padding: "18px", borderRadius: "14px", border: "1px solid #eadfd8" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: "8px", marginBottom: "10px" }}>
-                  <strong>#{o.id} - {o.title} ({o.trackingNumber})</strong>
-                  <span style={{ color: "#065439", fontWeight: "bold", fontSize: "13px" }}>{o.paymentPlan}</span>
-                </div>
-                <p style={{ fontSize: "13px", color: "#5c3d2e", margin: "0 0 12px" }}>
-                  {o.woodType} | {o.dimensions} | {o.finishing}
-                </p>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: "6px" }}>
-                  {TRACKING_STAGES.map((st, i) => (
-                    <div key={st} style={{ padding: "8px", borderRadius: "6px", fontSize: "11px", fontWeight: "bold", backgroundColor: i + 1 <= o.currentStage ? "#065439" : "#f4ede8", color: i + 1 <= o.currentStage ? "#fff" : "#6e5d53" }}>
-                      {st}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-        {tab === "partners" && (
-          <div style={{ backgroundColor: "#fff", padding: "20px", borderRadius: "14px", border: "1px solid #eadfd8" }}>
-            <h2 style={{ color: "#5c3d2e", marginTop: 0 }}>{t.partnersTitle}</h2>
-            {pDone ? (
-              <p style={{ color: "#065439", fontWeight: "bold" }}>Partner registered successfully!</p>
-            ) : (
-              <form onSubmit={(e) => { e.preventDefault(); setPDone(true); }} style={{ display: "grid", gap: "12px" }}>
-                <input type="text" required placeholder="Workshop / Showroom Name" value={pName} onChange={(e) => setPName(e.target.value)} style={inp} />
-                <select value={pType} onChange={(e) => setPType(e.target.value)} style={inp}>
-                  <option value="Manufacturing Workshop">Manufacturing Workshop</option>
-                  <option value="Furniture Showroom">Furniture Showroom</option>
-                  <option value="Logistics & Packaging">Logistics & Packaging</option>
-                </select>
-                <input type="text" required placeholder="Specialty" value={pSpec} onChange={(e) => setPSpec(e.target.value)} style={inp} />
-                <button type="submit" style={{ ...btn, backgroundColor: "#065439" }}>{t.regPartnerBtn}</button>
-              </form>
-            )}
-          </div>
+        {activeTab === "profile" && (
+          <ProfileOrdersSection
+            orders={orders}
+            cartCount={totalCartCount}
+            totalCartAmount={totalCartAmount}
+            onCheckoutCart={handleCartPiCheckout}
+          />
         )}
       </main>
 
-      <nav style={{ position: "fixed", bottom: 0, left: 0, right: 0, backgroundColor: "#5c3d2e", display: "flex", justifyContent: "space-around", padding: "10px 4px", borderTop: "2px solid #065439" }}>
-        {[
-          { id: "store", label: t.tabStore },
-          { id: "studio", label: t.tabStudio },
-          { id: "contract", label: t.tabContract },
-          { id: "tracking", label: t.tabTracking },
-          { id: "partners", label: t.tabWorkshops },
-        ].map((item) => (
-          <button key={item.id} onClick={() => setTab(item.id)} style={{ backgroundColor: tab === item.id ? "#065439" : "transparent", color: "#fff", border: "none", padding: "8px 10px", borderRadius: "8px", fontSize: "12px", fontWeight: "bold", cursor: "pointer" }}>
-            {item.label}
-          </button>
-        ))}
-      </nav>
+      <ProductDetailModal
+        product={selectedProduct}
+        onClose={() => setSelectedProduct(null)}
+        onAddToCart={handleAddToCart}
+      />
+      <CartModal
+        isOpen={isCartOpen}
+        items={cartItems.map((i) => ({ ...i.product, qty: i.quantity }))}
+        onClose={() => setIsCartOpen(false)}
+        onUpdateQty={handleUpdateQty}
+        onRemove={handleRemoveFromCart}
+      />
+
+      <TamcoAssistant />
+      <BottomNav active={activeTab} onTabChange={(tab) => setActiveTab(tab)} />
     </div>
   );
 }
+

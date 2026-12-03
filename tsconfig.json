@@ -17,16 +17,22 @@
     "resolveJsonModule": true,
     "isolatedModules": true,
     "jsx": "preserve",
+    
     "plugins": [
       {
         "name": "next"
       }
-    ]
+    ],
+    
+    "paths": {
+      "@/*": ["./*"]
+    }
   },
+  
   "include": [
     "**/*.js",
     "**/*.jsx",
-    "**/*.ts",
+  "**/*.ts",
     "**/*.tsx",
     "next-env.d.ts",
     ".next/types/**/*.ts"

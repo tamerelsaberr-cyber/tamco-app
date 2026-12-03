@@ -51,3 +51,4 @@ export function BottomNav({ active = "home", onTabChange }: BottomNavProps) {
     </nav>
   );
 }
+

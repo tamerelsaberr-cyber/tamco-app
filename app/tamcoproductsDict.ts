@@ -1,0 +1,18 @@
+export const PRODUCTS_DICTIONARY: Record<string, Record<string, string>> = {
+  "جديد": { en: "New", "zh-CN": "新品", tr: "Yeni", fr: "Nouveau", es: "Nuevo", de: "Neu", ru: "Новинка" },
+  "تخفيض 15%": { en: "15% Off", "zh-CN": "85折优惠", tr: "%15 İndirim", fr: "15% de réduction", es: "15% de descuento", de: "15% Rabatt", ru: "Скидка 15%" },
+  "منتج": { en: "Products", "zh-CN": "件产品", tr: "Ürün", fr: "Produits", es: "Productos", de: "Produkte", ru: "товаров" },
+  "أضف إلى السلة": { en: "Add to Cart", "zh-CN": "加入购物车", tr: "Sepete Ekle", fr: "Ajouter au panier", es: "Añadir al carrito", de: "In den Warenkorb", ru: "В корзину" },
+  "طاولة طعام خشب الجوز": { en: "Walnut Wood Dining Table", "zh-CN": "胡桃木餐桌", tr: "Ceviz Ağacı Yemek Masası", fr: "Table à manger en bois de noyer", es: "Mesa de comedor de madera de nogal", de: "Esstisch aus Walnussholz", ru: "Обеденный стол из орехового дерева" },
+  "كنبة كلاسيك 3 مقاعد": { en: "Classic 3-Seater Sofa", "zh-CN": "经典三人沙发", tr: "Klasik 3 Kişilik Koltuk", fr: "Canapé classique 3 places", es: "Sofá clásico de 3 plazas", de: "Klassisches 3-Sitzer-Sofa", ru: "Классический 3-местный диван" },
+  "طقم أنتريه مودرن متكامل": { en: "Complete Modern Living Room Set", "zh-CN": "现代全套客厅沙发组合", tr: "Komple Modern Oturma Grubu", fr: "Ensemble de salon moderne complet", es: "Juego de sala moderno completo", de: "Komplettes modernes Wohnzimmerset", ru: "Полный современный комплект мягкой мебели" },
+  "غرفة نوم ماستر فاخرة": { en: "Luxury Master Bedroom Suite", "zh-CN": "豪华主卧室家具套装", tr: "Lüks Ebeveyn Yatak Odası Takımı", fr: "Suite parentale de luxe", es: "Dormitorio principal de lujo", de: "Luxuriöses Hauptschlafzimmer-Set", ru: "Роскошная спальня мастер-класса" },
+  "غرفة نوم مودرن دمياطي": { en: "Modern Damietta Bedroom Set", "zh-CN": "现代达米埃塔卧室套装", tr: "Modern Dimyat Yatak Odası Takımı", fr: "Chambre moderne de Damiette", es: "Dormitorio moderno de Damieta", de: "Modernes Schlafzimmer aus Damiette", ru: "Современная спальня из Дамиетты" },
+  "مكتب تنفيذي راقي": { en: "Executive Luxury Office Desk", "zh-CN": "豪华行政办公桌", tr: "Lüks Yönetici Çalışma Masası", fr: "Bureau de direction de luxe", es: "Escritorio ejecutivo de lujo", de: "Luxuriöser Chefsessel-Schreibtisch", ru: "Роскошный кабинетный стол руководителя" },
+  "كرسي مكتبي أرغونوميك": { en: "Ergonomic Office Chair", "zh-CN": "人体工学办公椅", tr: "Ergonomik Ofis Koltuğu", fr: "Chaise de bureau ergonomique", es: "Silla de oficina ergonómica", de: "Ergonomischer Bürostuhl", ru: "Эргономичное офисное кресло" },
+  "ركيزة ووحدة ديكور خشبية": { en: "Wooden Pedestal & Decor Unit", "zh-CN": "木质装饰柱与陈列架", tr: "Ahşap Dekoratif Ünite", fr: "Support et unité de décoration en bois", es: "Pedestal y unidad decorativa de madera", de: "Dekorative Holzsäule und Einheit", ru: "Деревянная декоративная стойка" },
+  "إكسسوارات ومقابض نحاسية": { en: "Brass Handles & Furniture Accessories", "zh-CN": "黄铜拉手与家具配件", tr: "Pirinç Kulplar ve Mobilya Aksesuarları", fr: "Poignées en laiton et accessoires", es: "Tiradores de latón y accesorios", de: "Messinggriffe und Möbelzubehör", ru: "Латунные ручки и мебельная фуртура" },
+  "تنفيذ وتصنيع خطوط أثاث للغير": { en: "Custom Furniture Production Lines", "zh-CN": "定制家具生产线代工", tr: "Özel Mobilya Üretim Hatları", fr: "Fabrication de lignes de meubles sur mesure", es: "Fabricación de líneas de muebles a medida", de: "Individuelle Möbelproduktionslinien", ru: "Изготовление мебельных линий на заказ" },
+  "باقة دهانات وتشطيب أستر ودوكو": { en: "Astar & Duco Wood Finishing Package", "zh-CN": "木材油漆与专业饰面套餐", tr: "Ahşap Boya ve Cila Paketi", fr: "Forfait peinture et finition bois", es: "Paquete de pintura y acabado de madera", de: "Holzlackierungs- und Veredelungspaket", ru: "Пакет покраски и отделки дерева" },
+};
+

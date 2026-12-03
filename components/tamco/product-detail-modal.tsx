@@ -115,7 +115,7 @@ export function ProductDetailModal({ product, onClose, onAddToCart }: ProductDet
           <div>
             <p className="text-[10px] text-muted-foreground">السعر</p>
             <p className="text-lg font-bold text-primary">
-              {(product.price * qty).toLocaleString("ar-SA")} {product.currency}
+              {(product.price * qty).toLocaleString("ar-SA")} {(product as any).currency || "pi"}
             </p>
           </div>
           <button
@@ -130,3 +130,4 @@ export function ProductDetailModal({ product, onClose, onAddToCart }: ProductDet
     </div>
   );
 }
+
