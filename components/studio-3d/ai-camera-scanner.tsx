@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import { Camera, ScanLine, CheckCircle2, X, ImagePlus, Sparkles } from "lucide-react";
+import { Camera, ScanLine, ImagePlus, Sparkles } from "lucide-react";
 import { STUDIO_AR } from "./studio-i18n";
-import { analyzeRoomFrame } from "./ai-room-analyzer";
+import { analyzeRoomFrame, calculateRealDistanceCm } from "./ai-room-analyzer";
+import { CameraControlsBar } from "./camera-controls-bar";
 
 interface AiCameraScannerProps {
   onCaptureDimensions: (dims: {
@@ -16,23 +17,29 @@ interface AiCameraScannerProps {
 
 export function AiCameraScanner({ onCaptureDimensions }: AiCameraScannerProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const overlayRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
   const [isOpen, setIsOpen] = useState(false);
   const [isScanning, setIsScanning] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
+  const [points, setPoints] = useState<{ x: number; y: number }[]>([]);
+  const [measuredLength, setMeasuredLength] = useState<number>(460);
+  const [measuredWidth, setMeasuredWidth] = useState<number>(380);
+  const [measureStep, setMeasureStep] = useState<"length" | "width">("length");
 
   const startCamera = async () => {
     setErrorMsg("");
+    setPoints([]);
+    setMeasureStep("length");
     setIsOpen(true);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment" },
+        video: { facingMode: { ideal: "environment" } },
       });
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-      }
+      if (videoRef.current) videoRef.current.srcObject = stream;
     } catch {
-      setErrorMsg("الكاميرا غير متاحة على هذا الجهاز، يمكنك رفع صورة للغرفة أو المتابعة بالتقدير الذكي.");
+      setErrorMsg("الكاميرا غير متاحة؛ يمكنك إدخال المقاسات يدوياً بالأسفل أو رفع صورة للغرفة.");
     }
   };
 
@@ -44,41 +51,64 @@ export function AiCameraScanner({ onCaptureDimensions }: AiCameraScannerProps) {
     setIsOpen(false);
   };
 
+  const handleTapPoint = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!overlayRef.current) return;
+    const rect = overlayRef.current.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    if (points.length >= 2) {
+      setPoints([{ x, y }]);
+      return;
+    }
+
+    const next = [...points, { x, y }];
+    setPoints(next);
+
+    if (next.length === 2) {
+      const distCm = calculateRealDistanceCm(next[0], next[1], rect.width);
+      if (measureStep === "length") {
+        setMeasuredLength(distCm);
+        setMeasureStep("width");
+      } else {
+        setMeasuredWidth(distCm);
+        setMeasureStep("length");
+      }
+    }
+  };
+
   const captureAndMeasure = () => {
     setIsScanning(true);
     let snapshot: string | null = null;
-    let w = 640;
-    let h = 480;
+    let finalLength = measuredLength;
+    let finalWidth = measuredWidth;
 
     if (videoRef.current && videoRef.current.videoWidth > 0) {
-      w = videoRef.current.videoWidth;
-      h = videoRef.current.videoHeight;
+      const w = videoRef.current.videoWidth;
+      const h = videoRef.current.videoHeight;
       const canvas = document.createElement("canvas");
       canvas.width = w;
       canvas.height = h;
-      const ctx = canvas.getContext("2d");
-      ctx?.drawImage(videoRef.current, 0, 0);
+      canvas.getContext("2d")?.drawImage(videoRef.current, 0, 0);
       snapshot = canvas.toDataURL("image/jpeg", 0.8);
-    }
 
-    const analyzed = analyzeRoomFrame(w, h);
+      if (points.length < 2) {
+        const auto = analyzeRoomFrame(w, h);
+        finalLength = auto.length;
+        finalWidth = auto.width;
+      }
+    }
 
     setTimeout(() => {
       setIsScanning(false);
       stopCamera();
-      onCaptureDimensions({
-        length: analyzed.length,
-        width: analyzed.width,
-        height: analyzed.height,
-        snapshot,
-      });
-    }, 650);
+      onCaptureDimensions({ length: finalLength, width: finalWidth, height: 300, snapshot });
+    }, 400);
   };
 
   const handleUploadRoomPhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.item(0);
     if (!file) return;
-
     setIsScanning(true);
     const reader = new FileReader();
     reader.onload = () => {
@@ -87,12 +117,7 @@ export function AiCameraScanner({ onCaptureDimensions }: AiCameraScannerProps) {
       img.onload = () => {
         const analyzed = analyzeRoomFrame(img.width, img.height);
         setIsScanning(false);
-        onCaptureDimensions({
-          length: analyzed.length,
-          width: analyzed.width,
-          height: analyzed.height,
-          snapshot: dataUrl,
-        });
+        onCaptureDimensions({ length: analyzed.length, width: analyzed.width, height: analyzed.height, snapshot: dataUrl });
       };
       if (dataUrl) img.src = dataUrl;
     };
@@ -100,82 +125,50 @@ export function AiCameraScanner({ onCaptureDimensions }: AiCameraScannerProps) {
   };
 
   return (
-    <div className="mb-3">
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept="image/*"
-        onChange={handleUploadRoomPhoto}
-        className="hidden"
-      />
+    <div className="shrink-0">
+      <input ref={fileInputRef} type="file" accept="image/*" onChange={handleUploadRoomPhoto} className="hidden" />
 
       {!isOpen ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={startCamera}
-            className="py-2.5 px-3 rounded-xl bg-[#3D2414] hover:bg-[#52311C] text-amber-100 font-bold text-xs flex items-center justify-center gap-2 border border-[#C88A4B]/40 transition"
-          >
-            <Camera className="w-4 h-4 text-[#05C3A2]" />
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={startCamera} className="flex-1 py-1.5 px-3 rounded-lg bg-[#3D2414] hover:bg-[#52311C] text-amber-100 font-bold text-xs flex items-center justify-center gap-1.5 border border-[#C88A4B]/40 transition">
+            <Camera className="w-3.5 h-3.5 text-[#05C3A2]" />
             <span>{STUDIO_AR.scanBtn}</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={isScanning}
-            className="py-2.5 px-3 rounded-xl bg-emerald-900 hover:bg-emerald-800 text-white font-bold text-xs flex items-center justify-center gap-2 border border-emerald-500/40 transition"
-          >
-            <ImagePlus className="w-4 h-4 text-amber-300" />
-            <span>
-              {isScanning ? "جاري تحليل الصورة بالذكاء الاصطناعي..." : "دمج التصميم على صورة غرفتك الحية"}
-            </span>
+          <button type="button" onClick={() => fileInputRef.current?.click()} disabled={isScanning} className="flex-1 py-1.5 px-3 rounded-lg bg-emerald-900 hover:bg-emerald-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 border border-emerald-500/40 transition">
+            <ImagePlus className="w-3.5 h-3.5 text-amber-300" />
+            <span>{isScanning ? "جاري تحليل الغرفة..." : "دمج التصميم على صورة غرفتك"}</span>
           </button>
         </div>
       ) : (
-        <div className="rounded-xl overflow-hidden border-2 border-[#05C3A2] bg-black relative">
-          <video
-            ref={videoRef}
-            autoPlay
-            playsInline
-            muted
-            className="w-full h-52 object-cover"
-          />
-
-          <div className="absolute inset-0 pointer-events-none border-2 border-dashed border-[#05C3A2]/70 m-4 rounded-lg flex flex-col items-center justify-center gap-1">
-            <ScanLine className="w-8 h-8 text-[#05C3A2] animate-pulse" />
-            <span className="text-[10px] font-bold bg-black/60 text-emerald-200 px-2 py-0.5 rounded-full flex items-center gap-1">
-              <Sparkles className="w-3 h-3" />
-              <span>تحديد أبعاد الأرضية والجدران تلقائياً</span>
-            </span>
-          </div>
-
-          {errorMsg && (
-            <div className="absolute top-2 inset-x-2 bg-black/85 text-amber-200 text-[10px] p-1.5 rounded text-center">
-              {errorMsg}
+        <div className="rounded-xl overflow-hidden border-2 border-[#05C3A2] bg-black shadow-xl">
+          <div className="relative h-52 w-full bg-black">
+            <video ref={videoRef} autoPlay playsInline muted className="w-full h-full object-cover" />
+            <div ref={overlayRef} onClick={handleTapPoint} className="absolute inset-0 z-10 cursor-crosshair border-2 border-dashed border-[#05C3A2]/70 m-2 rounded-lg flex flex-col items-center justify-between p-2">
+              <span className="text-[11px] font-bold bg-black/75 text-emerald-200 px-3 py-1 rounded-full flex items-center gap-1.5 pointer-events-none">
+                <Sparkles className="w-3.5 h-3.5 text-[#05C3A2]" />
+                <span>{measureStep === "length" ? "اضغط نقطتين لتحديد (طول الغرفة) أو اعتمد القياس التلقائي" : "تم قياس الطول! اضغط نقطتين الآن لتحديد (عرض الغرفة)"}</span>
+              </span>
+              {points.map((pt, idx) => (
+                <div key={idx} style={{ left: pt.x - 8, top: pt.y - 8 }} className="absolute w-4 h-4 rounded-full bg-[#05C3A2] border-2 border-white shadow-md pointer-events-none" />
+              ))}
+              <ScanLine className="w-7 h-7 text-[#05C3A2]/60 animate-pulse pointer-events-none my-auto" />
             </div>
-          )}
-
-          <div className="p-2 bg-[#1E1916] flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={stopCamera}
-              className="px-3 py-1.5 rounded-lg bg-white/10 text-white text-xs font-bold flex items-center gap-1"
-            >
-              <X className="w-3.5 h-3.5" />
-              <span>{STUDIO_AR.cancel}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={captureAndMeasure}
-              disabled={isScanning}
-              className="flex-1 py-1.5 rounded-lg bg-[#05C3A2] text-white text-xs font-bold flex items-center justify-center gap-1.5"
-            >
-              <CheckCircle2 className="w-4 h-4" />
-              <span>{isScanning ? STUDIO_AR.scanning : STUDIO_AR.captureBtn}</span>
-            </button>
           </div>
+
+          {errorMsg && <div className="bg-amber-950/90 text-amber-200 text-[11px] px-3 py-1.5 text-center">{errorMsg}</div>}
+
+          <CameraControlsBar
+            measuredLength={measuredLength}
+            setMeasuredLength={setMeasuredLength}
+            measuredWidth={measuredWidth}
+            setMeasuredWidth={setMeasuredWidth}
+            hasPoints={points.length > 0}
+            onResetPoints={() => setPoints([])}
+            onStop={stopCamera}
+            onCapture={captureAndMeasure}
+            isScanning={isScanning}
+          />
         </div>
       )}
     </div>

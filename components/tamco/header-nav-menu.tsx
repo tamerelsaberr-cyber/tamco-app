@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Home,
   LayoutGrid,
@@ -15,9 +16,6 @@ import {
   Hammer,
   Paintbrush,
   Wrench,
-    
-
-
   UtensilsCrossed,
   Armchair,
   Baby,
@@ -48,32 +46,34 @@ const DEFAULT_CATEGORIES = [
   { slug: "paints", arLabel: "الدهانات", icon: Paintbrush },
   { slug: "services", arLabel: "الخدمات", icon: Wrench },
 ];
+
 export function HeaderNavMenu({ onNavigate }: HeaderNavMenuProps) {
+  const router = useRouter();
   const { lang } = useTamcoLang();
-const texts: any = {};
-const translateText = (t: string) => t;
+  const texts: any = {};
+  const translateText = (t: string) => t;
   const [activeItem, setActiveItem] = useState<string>("top");
   const [catLabels, setCatLabels] = useState<Record<string, string>>({});
 
-useEffect(() => {
-  let isMounted = true;
-  if (lang === "ar") return;
+  useEffect(() => {
+    let isMounted = true;
+    if (lang === "ar") return;
 
-  async function translateCategories() {
-    const entries = await Promise.all(
-      DEFAULT_CATEGORIES.map(async (cat) => {
-        const translated = await translateText(cat.arLabel);
-        return [cat.slug, translated] as const;
-      })
-    );
-    if (isMounted) setCatLabels(Object.fromEntries(entries));
-  }
+    async function translateCategories() {
+      const entries = await Promise.all(
+        DEFAULT_CATEGORIES.map(async (cat) => {
+          const translated = await translateText(cat.arLabel);
+          return [cat.slug, translated] as const;
+        })
+      );
+      if (isMounted) setCatLabels(Object.fromEntries(entries));
+    }
 
-  translateCategories();
-  return () => { isMounted = false; };
-}, [lang, translateText]);
-
- 
+    translateCategories();
+    return () => {
+      isMounted = false;
+    };
+  }, [lang, translateText]);
 
   const mainNavItems = [
     { label: texts.navHome || "الرئيسية", id: "top", icon: Home },
@@ -93,6 +93,10 @@ useEffect(() => {
               key={item.id}
               type="button"
               onClick={() => {
+                if (item.id === "studio") {
+                  router.push("/studio");
+                  return;
+                }
                 setActiveItem(item.id);
                 onNavigate(item.id);
               }}

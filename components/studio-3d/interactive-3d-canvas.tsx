@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Grid, Compass, Maximize2, Magnet, Ruler } from "lucide-react";
+import { Grid, Compass, Maximize2, Magnet, Ruler, PanelRightClose, PanelLeftClose, PanelRightOpen, PanelLeftOpen } from "lucide-react";
 import { PlacedItem } from "./studio-catalog";
 import { StudioBlocksSidebar } from "./studio-blocks-sidebar";
 import { StudioRoomViewport } from "./studio-room-viewport";
@@ -49,6 +49,8 @@ export function Interactive3DCanvas({
   const [viewMode, setViewMode] = useState<"3d" | "2d">("3d");
   const [showGrid, setShowGrid] = useState(true);
   const [snapEnabled, setSnapEnabled] = useState(true);
+  const [showRightPanel, setShowRightPanel] = useState(true);
+  const [showLeftPanel, setShowLeftPanel] = useState(true);
 
   const selectedItem = items.find((i) => i.uid === selectedUid) || null;
   const totalPrice = Number(items.reduce((acc, item) => acc + item.pricePer, 0).toFixed(2));
@@ -143,20 +145,37 @@ export function Interactive3DCanvas({
     onExportDesign?.(items, totalPrice);
   };
 
+  const viewportSpan =
+    showRightPanel && showLeftPanel
+      ? "lg:col-span-8"
+      : showRightPanel || showLeftPanel
+      ? "lg:col-span-10"
+      : "lg:col-span-12";
+
   return (
-    <div className="mt-4 rounded-2xl border-2 border-[#3D2414] bg-[#1E1916] text-white overflow-hidden shadow-lg">
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 bg-[#2B231E] border-b border-white/10 text-xs">
+    <div className="h-full flex flex-col rounded-xl border border-[#3D2414] bg-[#1E1916] text-white overflow-hidden shadow-lg">
+      <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-[#2B231E] border-b border-white/10 text-xs">
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowRightPanel(!showRightPanel)}
+            className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-amber-200 flex items-center gap-1 text-[11px] font-bold"
+            title="إظهار/إخفاء كتالوج الأثاث"
+          >
+            {showRightPanel ? <PanelRightClose className="w-3.5 h-3.5" /> : <PanelRightOpen className="w-3.5 h-3.5" />}
+            <span>الكتالوج</span>
+          </button>
+
           <Compass className="w-4 h-4 text-[#05C3A2]" />
           <span className="font-bold text-amber-200">
-            استوديو تامكو الهندسي • {roomType} ({roomLengthCm}×{roomWidthCm}×{roomHeightCm} سم)
+            {roomType} ({roomLengthCm}×{roomWidthCm}×{roomHeightCm} سم)
           </span>
 
           {selectedItem && (
-            <span className="flex items-center gap-1 bg-black/40 border border-[#05C3A2]/40 text-[#05C3A2] px-2 py-0.5 rounded-md text-[11px] font-bold">
+            <span className="hidden sm:flex items-center gap-1 bg-black/40 border border-[#05C3A2]/40 text-[#05C3A2] px-2 py-0.5 rounded-md text-[11px] font-bold">
               <Ruler className="w-3 h-3" />
               <span>
-                {selectedItem.name}: {selectedItem.w}×{selectedItem.d} سم | موقع ({selectedItem.x}, {selectedItem.y})
+                {selectedItem.name}: {selectedItem.w}×{selectedItem.d} سم
               </span>
             </span>
           )}
@@ -171,7 +190,6 @@ export function Interactive3DCanvas({
                 ? "border-amber-400 text-amber-300 bg-amber-400/10"
                 : "border-white/20 text-white/60"
             }`}
-            title="الالتقاط المغناطيسي الدقيق كل 5 سم"
           >
             <Magnet className="w-3.5 h-3.5" />
             <span>مغناطيس القياس</span>
@@ -180,7 +198,7 @@ export function Interactive3DCanvas({
           <button
             type="button"
             onClick={() => setViewMode(viewMode === "3d" ? "2d" : "3d")}
-            className="px-2.5 py-1 rounded-lg bg-[#C88A4B] text-white font-bold flex items-center gap-1"
+            className="px-2.5 py-1 rounded-lg bg-[#C88A4B] text-white font-bold flex items-center gap-1 text-[11px]"
           >
             <Maximize2 className="w-3.5 h-3.5" />
             <span>{viewMode === "3d" ? STUDIO_AR.view3d : STUDIO_AR.view2d}</span>
@@ -198,48 +216,68 @@ export function Interactive3DCanvas({
             <Grid className="w-3.5 h-3.5" />
             <span>{STUDIO_AR.grid}</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => setShowLeftPanel(!showLeftPanel)}
+            className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-amber-200 flex items-center gap-1 text-[11px] font-bold"
+            title="إظهار/إخفاء المواصفات"
+          >
+            <span>المواصفات</span>
+            {showLeftPanel ? <PanelLeftClose className="w-3.5 h-3.5" /> : <PanelLeftOpen className="w-3.5 h-3.5" />}
+          </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12">
-        <StudioBlocksSidebar onAddItem={addItem} />
+      <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
+        {showRightPanel && (
+          <div className="lg:col-span-2 overflow-y-auto border-l border-white/10">
+            <StudioBlocksSidebar onAddItem={addItem} />
+          </div>
+        )}
 
-        <StudioRoomViewport
-          roomLengthCm={roomLengthCm}
-          roomWidthCm={roomWidthCm}
-          items={items}
-          selectedUid={selectedUid}
-          viewMode={viewMode}
-          showGrid={showGrid}
-          backgroundImage={backgroundImage}
-          checkCollision={checkCollision}
-          onSelect={setSelectedUid}
-          onMoveItem={moveItem}
-        />
+        <div className={`${viewportSpan} h-full min-h-[480px] flex flex-col overflow-hidden`}>
+          <StudioRoomViewport
+            roomLengthCm={roomLengthCm}
+            roomWidthCm={roomWidthCm}
+            items={items}
+            selectedUid={selectedUid}
+            viewMode={viewMode}
+            showGrid={showGrid}
+            backgroundImage={backgroundImage}
+            checkCollision={checkCollision}
+            onSelect={setSelectedUid}
+            onMoveItem={moveItem}
+          />
+        </div>
 
-        <StudioInspectorPanel
-          selectedItem={selectedItem}
-          itemsCount={items.length}
-          totalPrice={totalPrice}
-          occupiedPercent={occupiedPercent}
-          hasCollision={hasCollision}
-          isDecoratorMode={isDecoratorMode}
-          onUpdate={updateSelected}
-          onRemove={removeSelected}
-          onPrintPdf={() =>
-            printCadSpecificationSheet({
-              roomType,
-              roomLengthCm,
-              roomWidthCm,
-              roomHeightCm,
-              items,
-              totalPrice,
-              isDecoratorMode,
-            })
-          }
-          onAddAllToCart={handleAddAllToCart}
-        />
+  {showLeftPanel && (
+          <div className="lg:col-span-2 overflow-y-auto border-r border-white/10">
+            <StudioInspectorPanel
+              selectedItem={selectedItem}
+              itemsCount={items.length}
+              totalPrice={totalPrice}
+              occupiedPercent={occupiedPercent}
+              hasCollision={hasCollision}
+              isDecoratorMode={isDecoratorMode}
+              onUpdate={updateSelected}
+              onRemove={removeSelected}
+              onPrintPdf={() =>
+                printCadSpecificationSheet({
+                  roomType,
+                  roomLengthCm,
+                  roomWidthCm,
+                  roomHeightCm,
+                  items,
+                  totalPrice,
+                  isDecoratorMode,
+                })
+              }
+              onAddAllToCart={handleAddAllToCart}
+            />
+          </div>
+        )}
       </div>
     </div>
   );
-}
+}     

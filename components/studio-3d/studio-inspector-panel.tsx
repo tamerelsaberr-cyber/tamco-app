@@ -113,19 +113,20 @@ export function StudioInspectorPanel({
               <label className="text-[10px] text-white/60 block mb-1">{STUDIO_AR.material}</label>
               <div className="flex flex-wrap gap-1.5">
                 {MATERIALS.map((m) => (
-                  <button
-                    key={m.label}
-                    type="button"
-                    onClick={() => onUpdate({ color: m.color, material: m.label })}
-                    style={{ backgroundColor: m.color }}
-                    title={m.label}
-                    className={`w-5 h-5 rounded-full border-2 ${
-                      selectedItem.material === m.label
-                        ? "border-[#05C3A2] scale-110"
-                        : "border-white/40"
-                    }`}
-                  />
-                ))}
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => onUpdate({ color: m.color, material: m.name })}
+                  style={{ backgroundColor: m.color }}
+                  title={m.name}
+                  className={`w-5 h-5 rounded-full border-2 ${
+                    selectedItem.material === m.name
+                      ? "border-[#05C3A2] scale-110"
+                      : "border-white/40"
+                  }`}
+                />
+              ))}
+              
               </div>
             </div>
           )}

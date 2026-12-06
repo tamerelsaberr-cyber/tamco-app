@@ -38,7 +38,7 @@ export function ThreeWoodViewport({ parts, selectedId, onSelectPart, cameraPrese
 
   const [yaw, setYaw] = useState(0.58);
   const [pitch, setPitch] = useState(0.42);
-  const [zoom, setZoom] = useState(2.9);
+  const [zoom, setZoom] = useState(2.7);
   const [warmLight, setWarmLight] = useState(true);
   const [exploded, setExploded] = useState(false);
   const [doorsOpen, setDoorsOpen] = useState(false);
@@ -60,11 +60,13 @@ export function ThreeWoodViewport({ parts, selectedId, onSelectPart, cameraPrese
     sceneRef.current = scene;
     setupStudioEnvironment(scene, warmLight);
 
-    const camera = new THREE.PerspectiveCamera(38, (el.clientWidth || 640) / (el.clientHeight || 480), 0.05, 80);
+    const w = el.clientWidth || 800;
+    const h = el.clientHeight || 600;
+    const camera = new THREE.PerspectiveCamera(38, w / h, 0.05, 80);
     cameraRef.current = camera;
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-    renderer.setSize(el.clientWidth || 640, el.clientHeight || 480);
+    renderer.setSize(w, h);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -85,7 +87,19 @@ export function ThreeWoodViewport({ parts, selectedId, onSelectPart, cameraPrese
     attachDimensionBox(scene, activeParts.find((p) => p.id === selectedId));
     attachWarmLedLight(scene, activeParts, ledOn);
 
+    const observer = new ResizeObserver(() => {
+      if (!el || !rendererRef.current || !cameraRef.current) return;
+      const nw = el.clientWidth || 800;
+      const nh = el.clientHeight || 600;
+      cameraRef.current.aspect = nw / nh;
+      cameraRef.current.updateProjectionMatrix();
+      rendererRef.current.setSize(nw, nh);
+      rendererRef.current.render(scene, cameraRef.current);
+    });
+    observer.observe(el);
+
     return () => {
+      observer.disconnect();
       meshesRef.current.forEach((m) => m.geometry.dispose());
       envRT.dispose();
       pmrem.dispose();
@@ -119,12 +133,12 @@ export function ThreeWoodViewport({ parts, selectedId, onSelectPart, cameraPrese
   const selectedPart = parts.find((p) => p.id === selectedId);
 
   return (
-    <div className="relative rounded-2xl overflow-hidden border-2 border-[#C88A4B]/50 bg-[#EFE7DC] shadow-lg">
+    <div className="relative h-full w-full flex flex-col rounded-2xl overflow-hidden border-2 border-[#C88A4B]/50 bg-[#EFE7DC] shadow-lg">
       <div className="absolute top-3 inset-x-3 z-20 flex flex-wrap justify-between gap-1.5 pointer-events-none">
         <div className="pointer-events-auto flex items-center gap-1.5 bg-white/95 px-2.5 py-1.5 rounded-full shadow border border-[#E6DCD3] text-[11px] font-bold text-[#3D2414]">
           <button type="button" onClick={() => setZoom((z) => Math.max(1.2, z - 0.35))}><ZoomIn className="w-4 h-4" /></button>
           <button type="button" onClick={() => setZoom((z) => Math.min(6.5, z + 0.35))}><ZoomOut className="w-4 h-4" /></button>
-          <button type="button" onClick={() => { setYaw(0.58); setPitch(0.42); setZoom(2.9); }} className="flex items-center gap-1 px-1"><RotateCcw className="w-3.5 h-3.5" /><span>360°</span></button>
+          <button type="button" onClick={() => { setYaw(0.58); setPitch(0.42); setZoom(2.7); }} className="flex items-center gap-1 px-1"><RotateCcw className="w-3.5 h-3.5" /><span>360°</span></button>
         </div>
 
         <div className="pointer-events-auto flex flex-wrap items-center gap-1.5">
@@ -136,7 +150,7 @@ export function ThreeWoodViewport({ parts, selectedId, onSelectPart, cameraPrese
             }`}
           >
             <DoorOpen className="w-3.5 h-3.5 text-[#05C3A2]" />
-            <span>{doorsOpen ? "\u063a\u0644\u0642 \u0627\u0644\u0636\u0644\u0641" : "\u0641\u062a\u062d \u0627\u0644\u0636\u0644\u0641"}</span>
+            <span>{doorsOpen ? "غلق الضلف" : "فتح الضلف"}</span>
           </button>
 
           <button
@@ -158,7 +172,7 @@ export function ThreeWoodViewport({ parts, selectedId, onSelectPart, cameraPrese
             }`}
           >
             <Layers className="w-3.5 h-3.5 text-[#05C3A2]" />
-            <span>{exploded ? "\u062a\u062c\u0645\u064a\u0639" : "\u062a\u0641\u0643\u064a\u0643 3D"}</span>
+            <span>{exploded ? "تجميع" : "تفكيك 3D"}</span>
           </button>
 
           <button type="button" onClick={() => {
@@ -172,7 +186,7 @@ export function ThreeWoodViewport({ parts, selectedId, onSelectPart, cameraPrese
           </button>
 
           <button type="button" onClick={() => setWarmLight(!warmLight)} className="flex items-center gap-1 bg-white/95 px-2.5 py-1.5 rounded-full shadow border border-[#E6DCD3] text-[11px] font-bold text-[#3D2414]">
-            <Sun className="w-3.5 h-3.5 text-[#C88A4B]" /><span>{warmLight ? "\u0627\u0644\u0645\u0639\u0631\u0636" : "\u0646\u0647\u0627\u0631\u064a\u0629"}</span>
+            <Sun className="w-3.5 h-3.5 text-[#C88A4B]" /><span>{warmLight ? "المعرض" : "نهارية"}</span>
           </button>
         </div>
       </div>
@@ -182,6 +196,7 @@ export function ThreeWoodViewport({ parts, selectedId, onSelectPart, cameraPrese
           {selectedPart.name}: {selectedPart.w} × {selectedPart.d} × {selectedPart.h} cm
         </div>
       )}
+
       <div
         ref={mountRef}
         onPointerDown={(e) => { drag.current = { active: true, moved: false, x: e.clientX, y: e.clientY }; }}
@@ -194,15 +209,13 @@ export function ThreeWoodViewport({ parts, selectedId, onSelectPart, cameraPrese
           setYaw((y) => y - dx * 0.01);
           setPitch((p) => Math.min(1.4, Math.max(0.08, p + dy * 0.008)));
         }}
-        onPointerUp={(e) => { handleSelect(e); drag.current.active = false; }}
+       onPointerUp={(e) => { handleSelect(e); drag.current.active = false; }}
         onPointerLeave={() => { drag.current.active = false; }}
-        className="w-full h-[490px] cursor-grab active:cursor-grabbing touch-none"
+        className="flex-1 w-full min-h-[540px] cursor-grab active:cursor-grabbing touch-none"
       />
-<div className="bg-[#FAF7F2] px-3 py-1.5 border-t border-[#E6DCD3] text-center text-[11px] font-medium text-[#6B5344]">
-        {"\u0627\u0633\u062d\u0628 \u0644\u0644\u062a\u062f\u0648\u064a\u0631 360\u00b0 \u062f\u0627\u062e\u0644 \u0635\u0627\u0644\u0629 \u0627\u0644\u0639\u0631\u0636 \u2022 \u0627\u0646\u0642\u0631 \u0639\u0644\u0649 \u0623\u064a \u0642\u0637\u0639\u0629 \u0644\u062a\u0639\u062f\u064a\u0644 \u0623\u0628\u0639\u0627\u062f\u0647\u0627"}
+      <div className="bg-[#FAF7F2] px-3 py-1.5 border-t border-[#E6DCD3] text-center text-[11px] font-medium text-[#6B5344]">
+        اسحب للتدوير 360° داخل صالة العرض • انقر على أي قطعة لتعديل أبعادها
       </div>
     </div>
   );
 }
-      
- 
