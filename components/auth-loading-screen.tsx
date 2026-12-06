@@ -3,8 +3,10 @@
 import { usePiAuth } from "@/contexts/pi-auth-context";
 
 export function AuthLoadingScreen() {
-  const { authMessage, hasError, reinitialize } = usePiAuth();
-
+  const { error, retry } = usePiAuth();
+const hasError = Boolean(error);
+const authMessage = error || "جاري الاتصال بشبكة Pi Network...";
+const reinitialize = retry;
   return (
     <div className="min-h-screen flex items-center justify-center bg-background">
       <div className="max-w-md w-full px-6 text-center space-y-6">
