@@ -3,7 +3,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { RotateCcw, ZoomIn, ZoomOut, Sun, Camera, Layers, DoorOpen, Lightbulb } from "lucide-react";
 import { setupStudioEnvironment } from "./studio-scene-setup";
 import { CameraPresetView } from "./studio-cad-toolbar";
 import { buildWoodPartMeshes } from "./wood-mesh-builder";
@@ -27,9 +26,22 @@ interface Props {
   selectedId: string | null;
   onSelectPart: (id: string) => void;
   cameraPreset?: CameraPresetView;
+  doorsOpen?: boolean;
+  ledOn?: boolean;
+  exploded?: boolean;
+  warmLight?: boolean;
 }
 
-export function ThreeWoodViewport({ parts, selectedId, onSelectPart, cameraPreset = "perspective" }: Props) {
+export function ThreeWoodViewport({
+  parts,
+  selectedId,
+  onSelectPart,
+  cameraPreset = "perspective",
+  doorsOpen = false,
+  ledOn = false,
+  exploded = false,
+  warmLight = true,
+}: Props) {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
@@ -38,11 +50,7 @@ export function ThreeWoodViewport({ parts, selectedId, onSelectPart, cameraPrese
 
   const [yaw, setYaw] = useState(0.58);
   const [pitch, setPitch] = useState(0.42);
-  const [zoom, setZoom] = useState(2.7);
-  const [warmLight, setWarmLight] = useState(true);
-  const [exploded, setExploded] = useState(false);
-  const [doorsOpen, setDoorsOpen] = useState(false);
-  const [ledOn, setLedOn] = useState(false);
+  const [zoom, setZoom] = useState(2.5);
   const drag = useRef({ active: false, moved: false, x: 0, y: 0 });
 
   useEffect(() => {
@@ -121,7 +129,10 @@ export function ThreeWoodViewport({ parts, selectedId, onSelectPart, cameraPrese
   const handleSelect = (e: React.PointerEvent<HTMLDivElement>) => {
     if (drag.current.moved || !mountRef.current || !cameraRef.current) return;
     const rect = mountRef.current.getBoundingClientRect();
-    const mouse = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+    const mouse = new THREE.Vector2(
+      ((e.clientX - rect.left) / rect.width) * 2 - 1,
+      -((e.clientY - rect.top) / rect.height) * 2 + 1
+    );
     const ray = new THREE.Raycaster();
     ray.setFromCamera(mouse, cameraRef.current);
     const hits = ray.intersectObjects(meshesRef.current, false);
@@ -130,92 +141,24 @@ export function ThreeWoodViewport({ parts, selectedId, onSelectPart, cameraPrese
     }
   };
 
-  const selectedPart = parts.find((p) => p.id === selectedId);
-
   return (
-    <div className="relative h-full w-full flex flex-col rounded-2xl overflow-hidden border-2 border-[#C88A4B]/50 bg-[#EFE7DC] shadow-lg">
-      <div className="absolute top-3 inset-x-3 z-20 flex flex-wrap justify-between gap-1.5 pointer-events-none">
-        <div className="pointer-events-auto flex items-center gap-1.5 bg-white/95 px-2.5 py-1.5 rounded-full shadow border border-[#E6DCD3] text-[11px] font-bold text-[#3D2414]">
-          <button type="button" onClick={() => setZoom((z) => Math.max(1.2, z - 0.35))}><ZoomIn className="w-4 h-4" /></button>
-          <button type="button" onClick={() => setZoom((z) => Math.min(6.5, z + 0.35))}><ZoomOut className="w-4 h-4" /></button>
-          <button type="button" onClick={() => { setYaw(0.58); setPitch(0.42); setZoom(2.7); }} className="flex items-center gap-1 px-1"><RotateCcw className="w-3.5 h-3.5" /><span>360°</span></button>
-        </div>
-
-        <div className="pointer-events-auto flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setDoorsOpen(!doorsOpen)}
-            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-full shadow border text-[11px] font-bold transition ${
-              doorsOpen ? "bg-[#3D2414] text-amber-100 border-[#3D2414]" : "bg-white/95 text-[#3D2414] border-[#E6DCD3]"
-            }`}
-          >
-            <DoorOpen className="w-3.5 h-3.5 text-[#05C3A2]" />
-            <span>{doorsOpen ? "غلق الضلف" : "فتح الضلف"}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setLedOn(!ledOn)}
-            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-full shadow border text-[11px] font-bold transition ${
-              ledOn ? "bg-amber-500 text-white border-amber-500" : "bg-white/95 text-[#3D2414] border-[#E6DCD3]"
-            }`}
-          >
-            <Lightbulb className="w-3.5 h-3.5" />
-            <span>LED</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setExploded(!exploded)}
-            className={`flex items-center gap-1 px-2.5 py-1.5 rounded-full shadow border text-[11px] font-bold transition ${
-              exploded ? "bg-[#3D2414] text-amber-100 border-[#3D2414]" : "bg-white/95 text-[#3D2414] border-[#E6DCD3]"
-            }`}
-          >
-            <Layers className="w-3.5 h-3.5 text-[#05C3A2]" />
-            <span>{exploded ? "تجميع" : "تفكيك 3D"}</span>
-          </button>
-
-          <button type="button" onClick={() => {
-            if (!rendererRef.current) return;
-            const a = document.createElement("a");
-            a.download = `tamco-3d-${Date.now()}.png`;
-            a.href = rendererRef.current.domElement.toDataURL("image/png");
-            a.click();
-          }} className="flex items-center gap-1 bg-white/95 px-2.5 py-1.5 rounded-full shadow border border-[#E6DCD3] text-[11px] font-bold text-[#3D2414]">
-            <Camera className="w-3.5 h-3.5 text-[#05C3A2]" /><span>HD</span>
-          </button>
-
-          <button type="button" onClick={() => setWarmLight(!warmLight)} className="flex items-center gap-1 bg-white/95 px-2.5 py-1.5 rounded-full shadow border border-[#E6DCD3] text-[11px] font-bold text-[#3D2414]">
-            <Sun className="w-3.5 h-3.5 text-[#C88A4B]" /><span>{warmLight ? "المعرض" : "نهارية"}</span>
-          </button>
-        </div>
-      </div>
-
-      {selectedPart && (
-        <div className="absolute bottom-9 left-3 z-20 bg-[#3D2414]/90 text-amber-100 px-3 py-1 rounded-lg text-[11px] font-bold shadow">
-          {selectedPart.name}: {selectedPart.w} × {selectedPart.d} × {selectedPart.h} cm
-        </div>
-      )}
-
-      <div
-        ref={mountRef}
-        onPointerDown={(e) => { drag.current = { active: true, moved: false, x: e.clientX, y: e.clientY }; }}
-        onPointerMove={(e) => {
-          if (!drag.current.active) return;
-          const dx = e.clientX - drag.current.x;
-          const dy = e.clientY - drag.current.y;
-          if (Math.abs(dx) > 2 || Math.abs(dy) > 2) drag.current.moved = true;
-          drag.current.x = e.clientX; drag.current.y = e.clientY;
-          setYaw((y) => y - dx * 0.01);
-          setPitch((p) => Math.min(1.4, Math.max(0.08, p + dy * 0.008)));
-        }}
-       onPointerUp={(e) => { handleSelect(e); drag.current.active = false; }}
-        onPointerLeave={() => { drag.current.active = false; }}
-        className="flex-1 w-full min-h-[540px] cursor-grab active:cursor-grabbing touch-none"
-      />
-      <div className="bg-[#FAF7F2] px-3 py-1.5 border-t border-[#E6DCD3] text-center text-[11px] font-medium text-[#6B5344]">
-        اسحب للتدوير 360° داخل صالة العرض • انقر على أي قطعة لتعديل أبعادها
-      </div>
-    </div>
+    <div
+      ref={mountRef}
+      onWheel={(e) => setZoom((z) => Math.min(6.5, Math.max(1.2, z + e.deltaY * 0.002)))}
+      onPointerDown={(e) => { drag.current = { active: true, moved: false, x: e.clientX, y: e.clientY }; }}
+      onPointerMove={(e) => {
+        if (!drag.current.active) return;
+        const dx = e.clientX - drag.current.x;
+        const dy = e.clientY - drag.current.y;
+        if (Math.abs(dx) > 2 || Math.abs(dy) > 2) drag.current.moved = true;
+        drag.current.x = e.clientX;
+        drag.current.y = e.clientY;
+        setYaw((y) => y - dx * 0.01);
+        setPitch((p) => Math.min(1.4, Math.max(0.08, p + dy * 0.008)));
+      }}
+      onPointerUp={(e) => { handleSelect(e); drag.current.active = false; }}
+      onPointerLeave={() => { drag.current.active = false; }}
+      className="w-full h-full bg-[#EFE7DC] cursor-grab active:cursor-grabbing touch-none overflow-hidden"
+    />
   );
 }

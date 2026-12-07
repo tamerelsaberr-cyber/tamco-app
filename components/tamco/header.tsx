@@ -61,12 +61,13 @@ export function Header({
 
   const navigateToSection = (sectionId: string) => {
     setIsMenuOpen(false);
-    onSelectTab?.("home");
-    setTimeout(() => {
-      document.getElementById(sectionId)?.scrollIntoView({ behavior: "smooth" });
-    }, 120);
+    if (sectionId === "top") {
+      onSelectTab?.("home");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    onSelectTab?.(sectionId);
   };
-
   return (
     <>
       <header

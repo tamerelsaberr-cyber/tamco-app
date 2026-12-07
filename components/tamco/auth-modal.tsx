@@ -1,8 +1,16 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { X, ShieldCheck, UserCheck, Compass, LogOut, Loader2, CheckCircle2 } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { X, Mail, KeyRound, LogOut, CheckCircle2, Lock } from "lucide-react";
 import { TamcoUser, getSavedUser, persistUserSession, authenticateWithPiNetwork } from "./auth-service";
+import { usePiAuth } from "../../contexts/pi-auth-context";
+import { AuthBrandSidebar } from "./auth-brand-sidebar";
+import { AuthFloatingActions } from "./auth-floating-actions";
+import {
+  checkAuthLockout,
+  registerFailedLoginAttempt,
+  auditLastTwoSecondsAndReset,
+} from "../../lib/auth-security-guard";
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -11,126 +19,222 @@ interface AuthModalProps {
 }
 
 export function AuthModal({ isOpen, onClose, onSuccess }: AuthModalProps) {
-  const [piUsername, setPiUsername] = useState("");
-  const [fullName, setFullName] = useState("");
-  const [contact, setContact] = useState("");
+  const { verifyPiAccount, logoutPiAccount, username, isAuthenticated } = usePiAuth();
+  const [identifierInput, setIdentifierInput] = useState("");
+  const [honeypot, setHoneypot] = useState("");
+  const [otpInput, setOtpInput] = useState("");
+  const [expectedHash, setExpectedHash] = useState("");
+  const [step, setStep] = useState<"input" | "otp">("input");
   const [statusMsg, setStatusMsg] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [isPiBrowser, setIsPiBrowser] = useState(false);
   const [savedAccount, setSavedAccount] = useState<TamcoUser | null>(null);
+  const [lockSeconds, setLockSeconds] = useState(0);
+  const openedAtRef = useRef<number>(Date.now());
 
   useEffect(() => {
     if (!isOpen) return;
+    openedAtRef.current = Date.now();
+    setStep("input");
+    setOtpInput("");
     setStatusMsg("");
-    const existing = getSavedUser();
-    setSavedAccount(existing);
-    if (existing?.type === "pi" && existing.name) {
-      setPiUsername(existing.name);
-    }
+    setSavedAccount(getSavedUser());
+    setIsPiBrowser(typeof window !== "undefined" && Boolean((window as any).Pi));
+    const lock = checkAuthLockout();
+    setLockSeconds(lock.isLocked ? lock.remainingSeconds : 0);
   }, [isOpen]);
+
+  useEffect(() => {
+    if (lockSeconds <= 0) return;
+    const timer = setInterval(() => {
+      const lock = checkAuthLockout();
+      setLockSeconds(lock.isLocked ? lock.remainingSeconds : 0);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [lockSeconds]);
 
   if (!isOpen) return null;
 
-  const completeLogin = (userObj: TamcoUser) => {
+  const handleFailed = (reason: string) => {
+    const res = registerFailedLoginAttempt();
+    if (res.lockedOutNow) {
+      persistUserSession(null);
+      logoutPiAccount();
+      setSavedAccount(null);
+      setLockSeconds(checkAuthLockout().remainingSeconds);
+      setStatusMsg("تم إيقاف الدخول ومسح البيانات مؤقتاً بعد 4 محاولات.");
+    } else {
+      setStatusMsg(`${reason} (متبقي ${res.attemptsLeft} محاولات).`);
+    }
+  };
+
+  const finalizeSession = async (userObj: TamcoUser) => {
+    setIsLoading(true);
+    setStatusMsg("جاري الفحص الأمني لآخر ثانيتين...");
+    const audit = await auditLastTwoSecondsAndReset();
+    setIsLoading(false);
+    if (!audit.passed) return setStatusMsg(audit.message);
     persistUserSession(userObj);
     onSuccess?.(userObj);
     onClose();
   };
 
-  const handlePiLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setStatusMsg("");
+  const handleVerifiedPiSdk = async () => {
     setIsLoading(true);
-    try {
-      const piUser = await authenticateWithPiNetwork(piUsername);
-      completeLogin(piUser);
-    } catch (err: any) {
-      if (err?.message === "EMPTY_USERNAME") {
-        setStatusMsg("يرجى كتابة معرّف Pi الخاص بك (مثال: @username)");
-      } else {
-        setStatusMsg("تعذر الربط التلقائي بمحفظة Pi؛ اكتب معرّف @username يدوياً للدخول.");
-      }
-    } finally {
-      setIsLoading(false);
+    const ok = await verifyPiAccount();
+    setIsLoading(false);
+    if (ok) {
+      await finalizeSession({ name: username || "@Pioneer", type: "pi", identifier: username || "@Pioneer" });
+    } else {
+      handleFailed("تعذر توثيق حساب Pi من الشبكة");
     }
   };
 
-  const handleExternalLogin = (e: React.FormEvent) => {
+  const handleInitialSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!fullName.trim() || !contact.trim()) {
-      setStatusMsg("يرجى إدخال الاسم ورقم الواتساب أو البريد الإلكتروني.");
+    if (honeypot || Date.now() - openedAtRef.current < 1500) {
+      return handleFailed("تم اكتشاف سلوك آلي غير بشري");
+    }
+
+    const val = identifierInput.trim();
+    if (!val) return handleFailed("يرجى إدخال البريد الإلكتروني أو معرّف Pi");
+
+    // 1. إذا كان المدخل معرّف شبكة Pi يبدأ بـ @ أو اسم مستخدم بدون نطاق بريد
+    if (val.startsWith("@") || (!val.includes("@") && /^[a-zA-Z0-9_]{4,20}$/.test(val))) {
+      setIsLoading(true);
+      try {
+        const piUser = await authenticateWithPiNetwork(val);
+        setIsLoading(false);
+        await finalizeSession(piUser);
+      } catch {
+        setIsLoading(false);
+        handleFailed("معرّف شبكة Pi غير صالح أو تعذر التحقق منه");
+      }
       return;
     }
-    completeLogin({
-      name: fullName.trim(),
+
+    // 2. إذا كان المدخل بريداً إلكترونياً: إرسال رمز التحقق OTP
+    setIsLoading(true);
+    try {
+      const res = await fetch("/api/auth/verify-email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: val, honeypot }),
+      });
+      const data = await res.json();
+      setIsLoading(false);
+      if (!res.ok) return handleFailed(data.error || "بريد إلكتروني غير صالح");
+      setExpectedHash(data.hash);
+      setStep("otp");
+      setStatusMsg(data.devOtp ? `رمز التحقق المؤقت: ${data.devOtp}` : "أدخل الرمز المرسل لبريدك.");
+    } catch {
+      setIsLoading(false);
+      handleFailed("خطأ في الاتصال بالخادم");
+    }
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const val = identifierInput.trim();
+    if (btoa(`${val}:${otpInput.trim()}`) !== expectedHash) {
+      return handleFailed("رمز التحقق غير صحيح");
+    }
+    await finalizeSession({
+      name: val.split("@")[0],
       type: "external",
-      identifier: contact.trim(),
-      contact: contact.trim(),
+      identifier: val,
+      contact: val,
     });
   };
 
   const handleLogout = () => {
     persistUserSession(null);
+    logoutPiAccount();
     setSavedAccount(null);
-    setPiUsername("");
+    setIdentifierInput("");
     onSuccess?.({ name: "دخول", type: "guest" });
     onClose();
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-      <div className="bg-white w-full max-w-md rounded-2xl p-5 border border-[#E6DCD3] shadow-2xl relative">
-        <button type="button" onClick={onClose} aria-label="Close" className="absolute top-4 end-4 p-1.5 rounded-lg text-[#6B5344] hover:bg-[#FAF7F4]">
-          <X className="w-5 h-5" />
+    <div dir="rtl" className="fixed inset-0 z-50 flex items-center justify-center bg-[#3D2414]/45 p-4 backdrop-blur-sm">
+      <div className="w-full max-w-[390px] rounded-3xl bg-[#F9F6F0] border border-[#D8C7B4] shadow-[0_24px_60px_rgba(61,36,20,0.25)] p-6 relative text-[#3D2414]">
+        <button
+          type="button"
+          onClick={onClose}
+          className="absolute top-5 left-5 w-8 h-8 rounded-full bg-white shadow-sm hover:scale-105 border border-[#E6DCD3] text-[#6B5344] flex items-center justify-center transition cursor-pointer"
+        >
+          <X className="w-4 h-4" />
         </button>
 
-        <h2 className="text-lg font-extrabold text-[#3D2414] mb-1">تسجيل الدخول إلى تامكو</h2>
-        <p className="text-xs text-[#8C6D59] mb-4">اختر طريقة الدخول لحفظ تصميماتك وعقودك:</p>
+        <AuthBrandSidebar />
 
-        {savedAccount && savedAccount.type !== "guest" && (
-          <div className="mb-3.5 p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs text-emerald-900 font-bold">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>مسجل حالياً: <strong dir="ltr" translate="no">{savedAccount.name}</strong></span>
-            </div>
-            <button type="button" onClick={handleLogout} className="inline-flex items-center gap-1 text-xs font-bold text-red-600 hover:bg-red-100 px-2.5 py-1 rounded-lg transition">
-              <LogOut className="w-3.5 h-3.5" />
-              <span>خروج</span>
+        {lockSeconds > 0 && (
+          <div className="mb-4 p-3.5 rounded-2xl bg-red-50 border border-red-200 text-red-800 text-xs text-center font-bold shadow-xs">
+            <Lock className="w-4 h-4 mx-auto mb-1 text-red-600" />
+            <p>تم قفل المحاولات مؤقتاً: {Math.floor(lockSeconds / 60)}:{String(lockSeconds % 60).padStart(2, "0")}</p>
+          </div>
+        )}
+
+        {((savedAccount && savedAccount.type !== "guest") || isAuthenticated) && lockSeconds === 0 && (
+          <div className="mb-4 px-3.5 py-2.5 rounded-2xl bg-[#F3FAF7] border border-[#065439]/30 flex items-center justify-between text-xs shadow-xs">
+            <span className="font-bold text-[#065439] flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4" />
+              <strong dir="ltr">{isAuthenticated ? username : savedAccount?.name}</strong>
+            </span>
+            <button type="button" onClick={handleLogout} className="text-red-700 font-bold flex items-center gap-1 cursor-pointer">
+              <LogOut className="w-3.5 h-3.5" /> خروج
             </button>
           </div>
         )}
 
-        <form onSubmit={handlePiLogin} className="bg-[#FAF7F4] border border-[#E6DCD3] rounded-xl p-3.5 mb-3">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-[#3D2414] mb-2">
-            <ShieldCheck className="w-4 h-4 text-[#C88A4B]" />
-            <span>1. لمشتركي شبكة Pi Network (دخول بالمعرّف):</span>
-          </div>
-          <div className="flex gap-2">
-            <input type="text" dir="ltr" translate="no" placeholder="@username" value={piUsername} onChange={(e) => setPiUsername(e.target.value)} className="flex-1 bg-white border border-[#E6DCD3] focus:border-[#C88A4B] outline-none rounded-xl px-3 py-2 text-xs font-mono text-[#3D2414]" />
-            <button type="submit" disabled={isLoading} className="shrink-0 bg-[#3D2414] hover:bg-[#2C1810] disabled:opacity-60 text-white text-xs font-bold px-4 py-2 rounded-xl flex items-center gap-1.5 transition">
-              {isLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              <span>دخول Pi</span>
-            </button>
-          </div>
-        </form>
+        {lockSeconds === 0 && (
+          <form onSubmit={step === "input" ? handleInitialSubmit : handleVerifyOtp} className="space-y-3">
+            <input type="text" tabIndex={-1} value={honeypot} onChange={(e) => setHoneypot(e.target.value)} className="hidden" />
 
-        <form onSubmit={handleExternalLogin} className="space-y-2.5 border-t border-[#E6DCD3] pt-3">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-[#3D2414]">
-            <UserCheck className="w-4 h-4 text-[#05C3A2]" />
-            <span>2. للعملاء والمعارض من خارج شبكة Pi:</span>
-          </div>
-          <input type="text" placeholder="الاسم الكامل أو اسم المعرض" value={fullName} onChange={(e) => setFullName(e.target.value)} className="w-full bg-[#FAF7F4] border border-[#E6DCD3] focus:border-[#C88A4B] outline-none rounded-xl px-3 py-2 text-xs text-[#3D2414]" />
-          <input type="text" placeholder="البريد الإلكتروني أو رقم الواتساب" value={contact} onChange={(e) => setContact(e.target.value)} className="w-full bg-[#FAF7F4] border border-[#E6DCD3] focus:border-[#C88A4B] outline-none rounded-xl px-3 py-2 text-xs text-[#3D2414]" />
-          <div className="grid grid-cols-2 gap-2 pt-1">
-            <button type="submit" className="bg-[#C88A4B] hover:bg-[#b5783a] text-white text-xs font-bold py-2.5 rounded-xl transition">تسجيل الدخول</button>
-            <button type="button" onClick={() => completeLogin({ name: "زائر تامكو", type: "guest" })} className="bg-[#FAF7F4] hover:bg-[#EFE6DD] text-[#3D2414] border border-[#E6DCD3] text-xs font-bold py-2.5 rounded-xl flex items-center justify-center gap-1 transition">
-              <Compass className="w-3.5 h-3.5 text-[#C88A4B]" />
-              <span>تصفح كزائر</span>
-            </button>
-          </div>
-        </form>
+            {step === "input" ? (
+              <div className="relative">
+                <Mail className="w-4 h-4 text-[#8C6D59] absolute right-4 top-3.5" />
+                <input
+                  type="text"
+                  dir="ltr"
+                  required
+                  placeholder="Email or @pi_username"
+                  value={identifierInput}
+                  onChange={(e) => setIdentifierInput(e.target.value)}
+                  className="w-full bg-white border border-[#D8C7B4] focus:border-[#C88A4B] shadow-inner outline-none rounded-2xl pr-11 pl-4 py-3.5 text-xs font-mono text-[#3D2414]"
+                />
+              </div>
+            ) : (
+              <div className="relative">
+                <KeyRound className="w-4 h-4 text-[#C88A4B] absolute right-4 top-3.5" />
+                <input
+                  type="text"
+                  dir="ltr"
+                  maxLength={6}
+                  required
+                  placeholder="000000"
+                  value={otpInput}
+                  onChange={(e) => setOtpInput(e.target.value)}
+                  className="w-full bg-white border border-[#C88A4B] shadow-inner outline-none rounded-2xl pr-11 pl-4 py-3.5 text-center text-sm font-mono tracking-[0.4em] text-[#3D2414]"
+                />
+              </div>
+            )}
+
+            <AuthFloatingActions
+              isLoading={isLoading}
+              isPiBrowser={isPiBrowser && step === "input"}
+              primaryLabel={step === "input" ? "تحقق ودخول" : "تأكيد الرمز والدخول"}
+              onPiLogin={handleVerifiedPiSdk}
+              onGuestBrowse={() => finalizeSession({ name: "زائر", type: "guest" })}
+            />
+          </form>
+        )}
 
         {statusMsg && (
-          <p className="mt-2.5 text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-lg">{statusMsg}</p>
+          <p className="mt-3 text-xs font-bold text-amber-900 bg-amber-50 border border-amber-200 p-2.5 rounded-xl text-center shadow-xs">
+            {statusMsg}
+          </p>
         )}
       </div>
     </div>

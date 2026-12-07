@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Home,
@@ -50,41 +49,18 @@ const DEFAULT_CATEGORIES = [
 export function HeaderNavMenu({ onNavigate }: HeaderNavMenuProps) {
   const router = useRouter();
   const { lang } = useTamcoLang();
-  const texts: any = {};
-  const translateText = (t: string) => t;
   const [activeItem, setActiveItem] = useState<string>("top");
-  const [catLabels, setCatLabels] = useState<Record<string, string>>({});
-
-  useEffect(() => {
-    let isMounted = true;
-    if (lang === "ar") return;
-
-    async function translateCategories() {
-      const entries = await Promise.all(
-        DEFAULT_CATEGORIES.map(async (cat) => {
-          const translated = await translateText(cat.arLabel);
-          return [cat.slug, translated] as const;
-        })
-      );
-      if (isMounted) setCatLabels(Object.fromEntries(entries));
-    }
-
-    translateCategories();
-    return () => {
-      isMounted = false;
-    };
-  }, [lang, translateText]);
 
   const mainNavItems = [
-    { label: texts.navHome || "الرئيسية", id: "top", icon: Home },
-    { label: texts.navProducts || "الأقسام والمنتجات", id: "products", icon: LayoutGrid },
-    { label: texts.navStudio3d || "استوديو التصميم 3D", id: "studio", icon: Box },
-    { label: texts.navSupport || "تواصل وشكاوى", id: "contact", icon: MessageSquare },
+    { label: lang === "ar" ? "الرئيسية" : "Home", id: "top", icon: Home },
+    { label: lang === "ar" ? "الأقسام والمنتجات" : "Products", id: "products", icon: LayoutGrid },
+    { label: lang === "ar" ? "استوديو التصميم 3D" : "3D Studio", id: "studio", icon: Box },
+    { label: lang === "ar" ? "تواصل وشكاوى" : "Support", id: "contact", icon: MessageSquare },
   ];
 
   return (
-    <nav className="bg-white/95 border-t border-[#E6DCD3] px-2 sm:px-4 py-1">
-      <div className="max-w-7xl mx-auto flex items-center justify-center gap-1 overflow-x-auto no-scrollbar">
+    <nav className="bg-white/95 border-t border-[#E6DCD3] px-2 sm:px-4 py-1.5">
+      <div className="max-w-7xl mx-auto flex items-center justify-start gap-1.5 overflow-x-auto no-scrollbar">
         {mainNavItems.map((item) => {
           const IconComponent = item.icon;
           const isActive = activeItem === item.id;
@@ -100,14 +76,14 @@ export function HeaderNavMenu({ onNavigate }: HeaderNavMenuProps) {
                 setActiveItem(item.id);
                 onNavigate(item.id);
               }}
-              className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-semibold transition ${
+              className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-[11px] font-bold transition cursor-pointer ${
                 isActive
                   ? "bg-[#3D2414] text-white border-[#3D2414]"
                   : "bg-[#FAF7F4] hover:bg-[#EFE6DD] text-[#3D2414] border-[#E6DCD3]"
               }`}
             >
               <IconComponent
-                className={`w-3 h-3 shrink-0 ${
+                className={`w-3.5 h-3.5 shrink-0 ${
                   isActive ? "text-[#D4AF37]" : "text-[#C88A4B]"
                 }`}
               />
@@ -118,17 +94,24 @@ export function HeaderNavMenu({ onNavigate }: HeaderNavMenuProps) {
 
         {DEFAULT_CATEGORIES.map((cat) => {
           const IconComponent = cat.icon;
-          const label = lang === "ar" ? cat.arLabel : catLabels[cat.slug] || cat.arLabel;
+          const isActive = activeItem === cat.arLabel;
           return (
-            <Link
+            <button
               key={cat.slug}
-              href={`/category/${cat.slug}`}
-              onClick={() => setActiveItem(cat.slug)}
-              className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#FAF7F4] hover:bg-[#3D2414] hover:text-white text-[#3D2414] border border-[#E6DCD3] text-[10px] font-semibold transition"
+              type="button"
+              onClick={() => {
+                setActiveItem(cat.arLabel);
+                onNavigate(cat.arLabel);
+              }}
+              className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-[11px] font-bold transition cursor-pointer ${
+                isActive
+                  ? "bg-[#3D2414] text-white border-[#3D2414]"
+                  : "bg-[#FAF7F4] hover:bg-[#3D2414] hover:text-white text-[#3D2414] border-[#E6DCD3]"
+              }`}
             >
-              <IconComponent className="w-3 h-3 text-[#C88A4B] shrink-0" />
-              <span>{label}</span>
-            </Link>
+              <IconComponent className="w-3.5 h-3.5 text-[#C88A4B] shrink-0" />
+              <span>{cat.arLabel}</span>
+            </button>
           );
         })}
       </div>

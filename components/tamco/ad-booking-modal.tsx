@@ -1,165 +1,199 @@
 "use client";
 
-import { useState } from "react";
-import { X, Upload, Store, ShieldCheck, Loader2 } from "lucide-react";
-import { createSafePiPayment, isPiBrowser } from "../../lib/pi-sdk";
-import { PaidAd } from "./showrooms-data";
-import { AdBookingPayment } from "./ad-booking-payment";
+import { useState, useMemo } from "react";
+import { Store, X, FileText, Coins, Banknote, CheckCircle2, Percent } from "lucide-react";
+import type { PaidAd } from "./showrooms-data";
 
 interface AdBookingModalProps {
   onClose: () => void;
-  onSuccess?: (newAd: PaidAd) => void;
+  onSuccess: (newAd: PaidAd) => void;
 }
 
+function detectCurrency() {
+  if (typeof Intl === "undefined") return { symbol: "$", rate: 1, code: "USD" };
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+  if (tz.includes("Cairo")) return { symbol: "ج.م", rate: 35, code: "EGP" };
+  if (tz.includes("Riyadh")) return { symbol: "ر.س", rate: 3.75, code: "SAR" };
+  if (tz.includes("Dubai")) return { symbol: "د.إ", rate: 3.67, code: "AED" };
+  return { symbol: "$", rate: 1, code: "USD" };
+}
+
+const AD_PLANS = [
+  { id: "monthly", label: "باقة شهرية (30 يوماً)", pi: 25, usd: 25, discountNote: "استرداد 25% مع كل تعاقد مباشر" },
+  { id: "semi", label: "باقة نصف سنوية (6 أشهر)", pi: 120, usd: 120, discountNote: "استرداد 25% لكل تعاقد + أولوية عرض" },
+  { id: "annual", label: "باقة سنوية (12 شهراً)", pi: 200, usd: 200, discountNote: "استرداد 25% لكل تعاقد حتى 50% كاش سنوياً" },
+];
+
 export function AdBookingModal({ onClose, onSuccess }: AdBookingModalProps) {
-  const [name, setName] = useState("");
-  const [country, setCountry] = useState("مصر");
+  const currency = useMemo(() => detectCurrency(), []);
+  const [selectedPlan, setSelectedPlan] = useState(AD_PLANS[2]);
+  const [payMethod, setPayMethod] = useState<"pi" | "cash">("pi");
+  const [showroomName, setShowroomName] = useState("");
   const [city, setCity] = useState("دمياط");
-  const [tagline, setTagline] = useState("");
-  const [imagePreview, setImagePreview] = useState("/images/classic-sofa.jpg");
-  const [plan, setPlan] = useState<"standard" | "vip">("vip");
-  const [paymentMethod, setPaymentMethod] = useState<"pi" | "cash">("pi");
-  const [cashSubMethod, setCashSubMethod] = useState("انستاباي / تحويل بنكي");
-  const [receiptRef, setReceiptRef] = useState("");
-  const [isPaying, setIsPaying] = useState(false);
-  const [statusMsg, setStatusMsg] = useState("");
+  const [country, setCountry] = useState("مصر");
+  const [specialty, setSpecialty] = useState("");
+  const [agreed, setAgreed] = useState(true);
 
-  const pricePer = plan === "vip" ? 0.003 : 0.001;
-  const priceEgp = plan === "vip" ? 500 : 200;
+  const localTotal = Math.round(selectedPlan.usd * currency.rate);
+  const priceLabel = payMethod === "pi" ? `${selectedPlan.pi} Pi` : `${localTotal} ${currency.symbol}`;
+  const maxCashback = payMethod === "pi" ? `${selectedPlan.pi * 0.5} Pi` : `${Math.round(localTotal * 0.5)} ${currency.symbol}`;
 
-  const buildNewShowroom = (): PaidAd => ({
-    id: `ad-custom-${Date.now()}`,
-    showroomName: name.trim(),
-    city,
-    country,
-    region: country === "مصر" ? (city.includes("دمياط") ? "damietta" : "egypt") : "gulf",
-    headline: tagline.trim() || "أرقى تشكيلات الأثاث الدمياطي الفاخر بضمان معتمد",
-    offerTag: plan === "vip" ? "راعي VIP • بث مباشر" : "معرض معتمد",
-    coverImage: imagePreview,
-    isLiveNow: plan === "vip",
-    liveFeePi: pricePer,
-    zones: [
-      {
-        id: `z-${Date.now()}`,
-        title: "صالة العرض الرئيسية",
-        image: imagePreview,
-        description: tagline.trim() || "تشكيلة متنوعة من الأثاث الدمياطي الفاخر.",
-        woodDetails: "خشب زان طبيعي • ضمان 10 سنوات",
-      },
-    ],
-  });
-
-  const handleConfirmAndPay = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) {
-      setStatusMsg("يرجى إدخال اسم المعرض أو المصنع.");
-      return;
-    }
+    if (!showroomName.trim() || !agreed) return;
 
-    if (paymentMethod === "pi") {
-      setIsPaying(true);
-      setStatusMsg("جاري تجهيز معاملة الدفع عبر Pi Network...");
-      const result: any = await createSafePiPayment(
-        {
-          amount: pricePer,
-          memo: `حجز إعلان معرض: ${name} (${plan === "vip" ? "VIP" : "قياسية"})`,
-          metadata: { type: "showroom_ad", name, country, city, plan },
-        },
-        (msg) => setStatusMsg(msg)
-      );
-      setIsPaying(false);
+    const newAd = {
+      id: `showroom-${Date.now()}`,
+      showroomName: showroomName.trim(),
+      city: city.trim() || "دمياط",
+      country: country.trim() || "مصر",
+      region: country.includes("مصر") ? "egypt" : "gulf",
+      tagline: specialty.trim() || "معرض أثاث معتمد بتصميمات فاخرة وتصنيع متقن",
+      coverImage: "/logo.png",
+      liveFeePi: 1.5,
+      zones: [],
+    } as unknown as PaidAd;
 
-      if (result?.ok) {
-        onSuccess?.(buildNewShowroom());
-        onClose();
-      } else if (!isPiBrowser()) {
-        setStatusMsg("للدفع بعملة Pi افتح التطبيق داخل Pi Browser، أو اختر الدفع بالعملة الورقية / كاش.");
-      }
-      return;
-    }
-
-    if (!receiptRef.trim()) {
-      setStatusMsg("يرجى إدخال رقم هاتف التواصل أو مرجع التحويل لتأكيد الحجز النقدي.");
-      return;
-    }
-    onSuccess?.(buildNewShowroom());
-    onClose();
+    onSuccess(newAd);
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-      <div className="bg-white w-full max-w-md rounded-2xl p-5 border border-[#E6DCD3] shadow-xl relative max-h-[90vh] overflow-y-auto">
-        <button type="button" onClick={onClose} aria-label="إغلاق" className="absolute top-4 left-4 p-1.5 rounded-lg text-[#6B5344] hover:bg-[#FAF7F4]">
-          <X className="w-5 h-5" />
-        </button>
-
-        <div className="flex items-center gap-2 mb-3">
-          <Store className="w-5 h-5 text-[#C88A4B]" />
-          <h2 className="text-base font-extrabold text-[#3D2414]">إضافة معرض للوحة الإعلانية</h2>
+    <div dir="rtl" className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-xs">
+      <div className="bg-[#FAF7F4] text-[#2C1810] rounded-2xl max-w-xl w-full overflow-hidden border-2 border-[#D4AF37]/60 shadow-2xl flex flex-col max-h-[92vh]">
+        <div className="bg-gradient-to-l from-[#2C1810] to-[#4A2B18] text-white px-5 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <FileText className="w-5 h-5 text-[#D4AF37]" />
+            <div>
+              <h3 className="font-extrabold text-base">عقد إعلان معرض معتمد</h3>
+              <p className="text-[11px] text-[#F5D77F]">باقات مرنة بالـ Pi أو النقدي ({currency.code}) مع استرداد كاش</p>
+            </div>
+          </div>
+          <button type="button" onClick={onClose} className="p-1.5 rounded-full bg-white/10 hover:bg-white/20">
+            <X size={18} />
+          </button>
         </div>
 
-        <form onSubmit={handleConfirmAndPay} className="space-y-3">
-          <input type="text" required placeholder="اسم المعرض أو المصنع" value={name} onChange={(e) => setName(e.target.value)} className="w-full bg-[#FAF7F4] border border-[#E6DCD3] rounded-xl px-3 py-2 text-xs text-[#3D2414]" />
-
-          <div className="grid grid-cols-2 gap-2">
-            <select value={country} onChange={(e) => setCountry(e.target.value)} className="bg-[#FAF7F4] border border-[#E6DCD3] rounded-xl px-3 py-2 text-xs text-[#3D2414]">
-              <option value="مصر">مصر</option>
-              <option value="السعودية">السعودية</option>
-              <option value="الإمارات">الإمارات</option>
-              <option value="الكويت">الكويت</option>
-              <option value="دولي">شحن دولي</option>
-            </select>
-            <input type="text" placeholder="المدينة (مثل: دمياط)" value={city} onChange={(e) => setCity(e.target.value)} className="bg-[#FAF7F4] border border-[#E6DCD3] rounded-xl px-3 py-2 text-xs text-[#3D2414]" />
+        <form onSubmit={handleSubmit} className="p-5 overflow-y-auto space-y-4">
+          {/* بند الحافز والاسترداد الذكي */}
+          <div className="rounded-xl bg-amber-50 border border-[#D4AF37] p-3 flex items-start gap-2.5 text-[#2C1810]">
+            <Percent size={18} className="text-[#B8860B] shrink-0 mt-0.5" />
+            <div className="text-xs space-y-1 leading-relaxed">
+              <p className="font-extrabold">بند الاسترداد الذكي لصاحب المعرض:</p>
+              <p>
+                يُخصم <strong>25% من قيمة الإعلان</strong> لصالح معرضك مع كل تعاقد مباشر يتم عبر التطبيق، ليصل إجمالي الاسترداد خلال العام إلى <strong>50% كاش ({maxCashback})</strong> من قيمة الباقة السنوية.
+              </p>
+            </div>
           </div>
 
-          <label className="flex items-center justify-center gap-2 w-full bg-[#FAF7F4] hover:bg-[#EFE6DD] border border-dashed border-[#C88A4B] rounded-xl py-2 text-xs font-bold text-[#3D2414] cursor-pointer transition">
-            <Upload className="w-4 h-4 text-[#C88A4B]" />
-            <span>رفع صورة واجهة المعرض</span>
-            <input
-              type="file"
-              accept="image/*"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (!file) return;
-                const reader = new FileReader();
-                reader.onload = () => typeof reader.result === "string" && setImagePreview(reader.result);
-                reader.readAsDataURL(file);
-              }}
-              className="hidden"
-            />
+          {/* بيانات المعرض */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-bold mb-1">اسم المعرض التجاري *</label>
+              <input
+                type="text"
+                required
+                value={showroomName}
+                onChange={(e) => setShowroomName(e.target.value)}
+                placeholder="مثال: قصر دمياط للأثاث الفاخر"
+                className="w-full rounded-xl border border-[#E6DCD3] bg-white px-3 py-2 text-xs sm:text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold mb-1">المدينة</label>
+              <input
+                type="text"
+                value={city}
+                onChange={(e) => setCity(e.target.value)}
+                className="w-full rounded-xl border border-[#E6DCD3] bg-white px-3 py-2 text-xs sm:text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold mb-1">الدولة</label>
+              <input
+                type="text"
+                value={country}
+                onChange={(e) => setCountry(e.target.value)}
+                className="w-full rounded-xl border border-[#E6DCD3] bg-white px-3 py-2 text-xs sm:text-sm"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-bold mb-1">تخصص المعرض ونبذة العرض</label>
+              <input
+                type="text"
+                value={specialty}
+                onChange={(e) => setSpecialty(e.target.value)}
+                placeholder="غرف نوم مودرن وكلاسيك • صالونات زان طبيعي"
+                className="w-full rounded-xl border border-[#E6DCD3] bg-white px-3 py-2 text-xs sm:text-sm"
+              />
+            </div>
+          </div>
+
+          {/* اختيار باقة الإعلان */}
+          <div className="space-y-2">
+            <label className="block text-xs font-extrabold text-[#5C3A21]">اختر مدة باقة الإعلان:</label>
+            <div className="grid grid-cols-1 gap-2">
+              {AD_PLANS.map((plan) => {
+                const planLocal = Math.round(plan.usd * currency.rate);
+                const active = selectedPlan.id === plan.id;
+                return (
+                  <button
+                    key={plan.id}
+                    type="button"
+                    onClick={() => setSelectedPlan(plan)}
+                    className={`p-3 rounded-xl border text-right flex items-center justify-between ${
+                      active
+                        ? "bg-[#FDF6EE] border-[#D4AF37] ring-2 ring-[#D4AF37]/40"
+                        : "bg-white border-[#E6DCD3]"
+                    }`}
+                  >
+                    <div>
+                      <p className="text-xs sm:text-sm font-extrabold">{plan.label}</p>
+                      <p className="text-[11px] text-emerald-700 font-semibold">{plan.discountNote}</p>
+                    </div>
+                    <span className="text-sm font-extrabold text-[#8B5A2B]">
+                      {payMethod === "pi" ? `${plan.pi} Pi` : `${planLocal} ${currency.symbol}`}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* وسيلة السداد */}
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => setPayMethod("pi")}
+              className={`py-2 px-3 rounded-xl border font-bold text-xs flex items-center justify-center gap-2 ${
+                payMethod === "pi" ? "bg-[#2C1810] text-[#F5D77F] border-[#D4AF37]" : "bg-white border-[#E6DCD3]"
+              }`}
+            >
+              <Coins size={15} />
+              <span>سداد بعملة Pi</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPayMethod("cash")}
+              className={`py-2 px-3 rounded-xl border font-bold text-xs flex items-center justify-center gap-2 ${
+                payMethod === "cash" ? "bg-[#2C1810] text-[#F5D77F] border-[#D4AF37]" : "bg-white border-[#E6DCD3]"
+              }`}
+            >
+              <Banknote size={15} />
+              <span>سداد نقدي ({currency.symbol})</span>
+            </button>
+          </div>
+
+          <label className="flex items-center gap-2 text-xs font-semibold cursor-pointer">
+            <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="accent-[#D4AF37]" />
+            <span>أوافق على شروط عقد الإعلان واسترداد 25% عن كل تعاقد مباشر (بحد أقصى 50% سنوياً).</span>
           </label>
 
-          <textarea rows={2} placeholder="نبذة مختصرة عن منتجات المعرض والعروض المتاحة..." value={tagline} onChange={(e) => setTagline(e.target.value)} className="w-full bg-[#FAF7F4] border border-[#E6DCD3] rounded-xl px-3 py-2 text-xs text-[#3D2414]" />
-
-          <AdBookingPayment
-            plan={plan}
-            onPlanChange={setPlan}
-            paymentMethod={paymentMethod}
-            onPaymentMethodChange={setPaymentMethod}
-            cashSubMethod={cashSubMethod}
-            onCashSubMethodChange={setCashSubMethod}
-            receiptRef={receiptRef}
-            onReceiptRefChange={setReceiptRef}
-          />
-
-          {statusMsg && (
-            <p className="text-[11px] font-bold text-amber-900 bg-amber-50 border border-amber-200 px-3 py-2 rounded-xl">
-              {statusMsg}
-            </p>
-          )}
-
-          <button type="submit" disabled={isPaying} className="w-full py-2.5 rounded-xl bg-[#3D2414] hover:bg-[#2C1810] disabled:opacity-60 text-white text-xs font-bold flex items-center justify-center gap-2 transition">
-            {isPaying ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin text-[#C88A4B]" />
-                <span>جاري التنفيذ...</span>
-              </>
-            ) : (
-              <>
-                <ShieldCheck className="w-4 h-4 text-[#05C3A2]" />
-                <span>{paymentMethod === "pi" ? `تأكيد الحجز والدفع (${pricePer} Pi)` : `تأكيد الحجز النقدي (${priceEgp} ج.م)`}</span>
-              </>
-            )}
+          <button
+            type="submit"
+            className="w-full py-3 px-4 rounded-xl bg-[#D4AF37] hover:bg-[#C5A028] text-[#2C1810] font-extrabold text-sm flex items-center justify-center gap-2 shadow-md"
+          >
+            <CheckCircle2 size={18} />
+            <span>تأكيد العقد ونشر إعلان المعرض ({priceLabel})</span>
           </button>
         </form>
       </div>

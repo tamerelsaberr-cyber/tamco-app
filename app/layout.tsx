@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Script from "next/script";
 import { TamcoLanguageProvider } from "./TamcoLanguageprovider";
+import { PiAuthProvider } from "@/contexts/pi-auth-context";
 import "./globals.css";
-import { PrintBrandHeader } from "@/components/print/print-header";
 
 export const metadata: Metadata = {
   title: "TAMCO Furniture & 3D Studio | Damietta, Egypt",
@@ -25,12 +25,12 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-screen bg-stone-50 text-stone-900 antialiased selection:bg-amber-200">
-        <TamcoLanguageProvider>
-          <PrintBrandHeader />
-          {children}
-        </TamcoLanguageProvider>
+        <PiAuthProvider>
+          <TamcoLanguageProvider>
+            {children}
+          </TamcoLanguageProvider>
+        </PiAuthProvider>
       </body>
     </html>
   );
 }
-

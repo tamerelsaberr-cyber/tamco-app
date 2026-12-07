@@ -1,8 +1,19 @@
+export interface DailyCurrencyRates {
+  USD: number;
+  EGP: number;
+  SAR: number;
+  AED: number;
+  KWD: number;
+  EUR: number;
+}
+
 export interface PiMarketConfig {
   internalNetworkRateUsd: number;
   globalExchangeRateUsd: number;
   usdToEgpRate: number;
   appWalletPiBalance: number;
+  appTreasuryPiBalance: number; // متطابق مع appWalletPiBalance لدعم مكونات الطباعة
+  dailyRates: DailyCurrencyRates;
 }
 
 export interface SettlementPlan {
@@ -15,6 +26,25 @@ export interface SettlementPlan {
   rateUsedUsd: number;
 }
 
+export type PiSettlementMethod =
+  | "INTERNAL_PI_WALLET"
+  | "APP_TREASURY_SWAP"
+  | "EXTERNAL_EXCHANGE_BUY";
+
+export interface SettlementCalculation {
+  method: PiSettlementMethod;
+  methodTitleAr: string;
+  piRequired: number;
+  appliedPiRateUsd: number;
+  totalUsd: number;
+  currenciesBreakdown: {
+    egp: string;
+    sar: string;
+    aed: string;
+    eur: string;
+  };
+}
+
 const MARKET_CONFIG_KEY = "tamco_pi_market_config";
 
 export const DEFAULT_MARKET_CONFIG: PiMarketConfig = {
@@ -22,6 +52,15 @@ export const DEFAULT_MARKET_CONFIG: PiMarketConfig = {
   globalExchangeRateUsd: 1.5,
   usdToEgpRate: 50,
   appWalletPiBalance: 250,
+  appTreasuryPiBalance: 250,
+  dailyRates: {
+    USD: 1,
+    EGP: 50,
+    SAR: 3.75,
+    AED: 3.67,
+    KWD: 0.31,
+    EUR: 0.92,
+  },
 };
 
 export function getPiMarketConfig(): PiMarketConfig {
@@ -29,7 +68,21 @@ export function getPiMarketConfig(): PiMarketConfig {
   const saved = localStorage.getItem(MARKET_CONFIG_KEY);
   if (!saved) return DEFAULT_MARKET_CONFIG;
   try {
-    return { ...DEFAULT_MARKET_CONFIG, ...JSON.parse(saved) };
+    const parsed = JSON.parse(saved);
+    const mergedBalance = parsed.appWalletPiBalance ?? DEFAULT_MARKET_CONFIG.appWalletPiBalance;
+    const mergedEgp = parsed.usdToEgpRate ?? DEFAULT_MARKET_CONFIG.usdToEgpRate;
+
+    return {
+      ...DEFAULT_MARKET_CONFIG,
+      ...parsed,
+      appWalletPiBalance: mergedBalance,
+      appTreasuryPiBalance: mergedBalance,
+      dailyRates: {
+        ...DEFAULT_MARKET_CONFIG.dailyRates,
+        ...(parsed.dailyRates || {}),
+        EGP: mergedEgp,
+      },
+    };
   } catch {
     return DEFAULT_MARKET_CONFIG;
   }
@@ -37,9 +90,19 @@ export function getPiMarketConfig(): PiMarketConfig {
 
 export function savePiMarketConfig(cfg: PiMarketConfig): void {
   if (typeof window === "undefined") return;
-  localStorage.setItem(MARKET_CONFIG_KEY, JSON.stringify(cfg));
+  const syncedConfig: PiMarketConfig = {
+    ...cfg,
+    appTreasuryPiBalance: cfg.appWalletPiBalance,
+    dailyRates: {
+      ...DEFAULT_MARKET_CONFIG.dailyRates,
+      ...(cfg.dailyRates || {}),
+      EGP: cfg.usdToEgpRate,
+    },
+  };
+  localStorage.setItem(MARKET_CONFIG_KEY, JSON.stringify(syncedConfig));
 }
 
+// 1. دالتك الأصلية (تعمل مع لوحة تحكم الأدمن وباقي ملفات المشروع القديمة)
 export function calculateSettlementPlan(
   baseValueUsd: number,
   hasEnoughUserPi: boolean
@@ -71,6 +134,50 @@ export function calculateSettlementPlan(
     totalUsd: Number(baseValueUsd.toFixed(2)),
     totalEgp: Math.round(baseUsdValue(baseValueUsd, cfg.usdToEgpRate)),
     rateUsedUsd: cfg.globalExchangeRateUsd,
+  };
+}
+
+// 2. دالة التسوية والموافقة اللحظية للطباعة والعقود
+export function resolvePiContractSettlement(
+  baseInternalPiPrice: number,
+  clientWalletPiBalance: number,
+  payCashIfInsufficient: boolean
+): SettlementCalculation {
+  const cfg = getPiMarketConfig();
+  const baseUsdValue = baseInternalPiPrice * cfg.internalNetworkRateUsd;
+
+  let method: PiSettlementMethod = "INTERNAL_PI_WALLET";
+  let methodTitleAr = "تسوية مباشرة من محفظة العميل (السعر التوافقي الداخلي لشبكة Pi)";
+  let piRequired = baseInternalPiPrice;
+  let appliedPiRateUsd = cfg.internalNetworkRateUsd;
+
+  if (clientWalletPiBalance < baseInternalPiPrice && payCashIfInsufficient) {
+    piRequired = Number((baseUsdValue / cfg.globalExchangeRateUsd).toFixed(2));
+    appliedPiRateUsd = cfg.globalExchangeRateUsd;
+
+    if (cfg.appWalletPiBalance >= piRequired) {
+      method = "APP_TREASURY_SWAP";
+      methodTitleAr = "سداد نقدي (كاش) + تغطية وشراء Pi من محفظة التطبيق بسعر المنصات اليومي";
+    } else {
+      method = "EXTERNAL_EXCHANGE_BUY";
+      methodTitleAr = "سداد نقدي (كاش) + أمر شراء فوري للـ Pi من المنصات العالمية بسعر اليوم";
+    }
+  }
+
+  const totalUsd = Number(baseUsdValue.toFixed(2));
+
+  return {
+    method,
+    methodTitleAr,
+    piRequired,
+    appliedPiRateUsd,
+    totalUsd,
+    currenciesBreakdown: {
+      egp: Math.round(totalUsd * cfg.usdToEgpRate).toLocaleString("en-US"),
+      sar: Math.round(totalUsd * cfg.dailyRates.SAR).toLocaleString("en-US"),
+      aed: Math.round(totalUsd * cfg.dailyRates.AED).toLocaleString("en-US"),
+      eur: Number((totalUsd * cfg.dailyRates.EUR).toFixed(2)).toLocaleString("en-US"),
+    },
   };
 }
 
