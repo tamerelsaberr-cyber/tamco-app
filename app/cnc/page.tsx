@@ -7,7 +7,7 @@ import { useCncStore } from "../../hooks/use-cnc-store";
 import { CncViewer } from "../../components/cnc/cnc-viewer";
 import { CncControlsPanel } from "../../components/cnc/cnc-controls-panel";
 import { CncQuoteActions } from "../../components/cnc/cnc-quote-actions";
-
+import { CncSubscriptionPlans } from "../../components/cnc/cnc-subscri-ption-plans";
 export default function CncStudioPage() {
   const { selectedDesign, selectDesign } = useCncStore();
 
