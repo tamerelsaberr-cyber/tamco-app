@@ -20,7 +20,8 @@ import { useTamcoCart } from "../hooks/useTamcoCart";
 import { useTamcoPi } from "../hooks/useTamcoPi";
 import { useTamcoNavigation } from "../hooks/use-tamco-navigation";
 import { usePiAuth } from "../contexts/pi-auth-context";
-
+import { CncHeroBanner } from "../components/cnc/cnc-hero-banner";
+import { StudioPlansBanner } from "../components/tamco/studio-plans-banner";
 export default function HomePage() {
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
@@ -55,7 +56,12 @@ export default function HomePage() {
       }
     );
   };
-
+const openSmartContractWithPlan = (planIndex: number) => {
+    setSelectedPlan(planIndex);
+    const plan = STUDIO_PLANS[planIndex] || STUDIO_PLANS[0];
+    // الانتقال لصفحة العقد الذكي مع تمرير اسم الباقة والسعر
+    window.location.href = `/smart-contract?plan=${encodeURIComponent(plan.id)}&price=${plan.pricePer}`;
+  };
   const featuredProps: any = {
     selectedCategory: nav.selectedCategory,
     searchQuery,
@@ -118,22 +124,12 @@ export default function HomePage() {
             <div id="products" className="space-y-6">
               <FeaturedProducts {...featuredProps} />
             </div>
-
-            <div className="bg-white rounded-2xl p-4 border border-[#E6DCD3] shadow-sm">
-              <StudioPlansGrid
-                selected={selectedPlan}
-                onSelect={setSelectedPlan}
-                localCurrency={isAuthenticated ? "PI" : "EGP"}
-              />
-              <button
-                type="button"
-                onClick={nav.openStudioPage}
-                className="w-full py-3 rounded-xl bg-[#05C3A2] hover:bg-[#049E8A] text-white font-bold text-xs transition shadow-sm"
-              >
-                تشغيل الاستوديو بباقة: {activePlanObj.label} ({activePlanObj.pricePer} Pi)
-              </button>
-            </div>
-
+<div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+  <StudioPlansBanner selectedPlan={selectedPlan} onSelectPlan={openSmartContractWithPlan} isAuthenticated={isAuthenticated} />
+  <CncHeroBanner onOpenCncPage={nav.openCncPage} isPiMember={isAuthenticated} />
+</div>
+            
+            
             <div id="contracts" className="space-y-6">
               <ManufacturingSection />
               <TrustBar />

@@ -43,13 +43,13 @@ export function StudioPlansGrid({
 
   return (
     <div>
-      <p className="text-center text-xs font-bold text-[#3D2414] mb-2.5">
+      <p className="text-center text-xs font-extrabold text-[#F4C96B] mb-2.5">
         {isPi
-          ? "اختر الباقة المناسبة (الدفع بعملة Pi المعتمدة)"
-          : `اختر الباقة المناسبة (الأسعار بعملة ${displayCurrency})`}
+          ? "✨ اختر الباقة المناسبة (الدفع بعملة Pi المعتمدة)"
+          : `✨ اختر الباقة المناسبة (الأسعار بعملة ${displayCurrency})`}
       </p>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         {STUDIO_PLANS.map((plan, idx) => {
           const isSelected = selected === idx;
           return (
@@ -60,10 +60,10 @@ export function StudioPlansGrid({
                 onSelect(idx);
                 onOpenContract?.(plan);
               }}
-              className={`relative rounded-xl p-2.5 text-center border-2 cursor-pointer transition-all ${
+              className={`relative rounded-xl p-2.5 text-center border cursor-pointer transition-all ${
                 isSelected
-                  ? "bg-[#EFE6DD] border-[#C88A4B] shadow-sm scale-[1.01]"
-                  : "bg-[#FAF7F4] border-[#E6DCD3] hover:border-[#C88A4B]/60"
+                  ? "bg-[#4A2E1E]/95 border-[#05C3A2] ring-1 ring-[#05C3A2] shadow-md scale-[1.01]"
+                  : "bg-[#1E120B]/85 border-[#F4C96B]/30 hover:bg-[#4A2E1E]/70 hover:border-[#F4C96B]/70"
               }`}
             >
               {isSelected && (
@@ -72,14 +72,14 @@ export function StudioPlansGrid({
               <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-[#05C3A2] mb-0.5">
                 <Sparkles className="w-2.5 h-2.5" /> عقد ذكي
               </span>
-              <div className="text-xs font-bold text-[#3D2414] leading-snug">{plan.label}</div>
+              <div className="text-xs font-bold text-white leading-snug">{plan.label}</div>
 
               {isPi ? (
-                <div className="text-sm font-extrabold text-[#C88A4B] mt-1">
+                <div className="text-sm font-black text-[#F4C96B] mt-1">
                   {plan.pricePer} Pi
                 </div>
               ) : (
-                <div className="text-sm font-extrabold text-[#065439] mt-1">
+                <div className="text-sm font-black text-[#F4C96B] mt-1">
                   {formatLocal(plan.pricePer)} {displayCurrency}
                 </div>
               )}

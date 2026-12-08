@@ -1,20 +1,28 @@
 import { getPiMarketConfig } from "../../lib/pi-liquidity-router";
 
 function escapeHtml(str: string): string {
-  return str
+  return String(str)
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
+    .replace(/'/g, "'");
+}
+
+function getLogoFullUrl(): string {
+  if (typeof window !== "undefined" && window.location?.origin) {
+    return `${window.location.origin}/logo.png`;
+  }
+  return "/logo.png";
 }
 
 export function getTamcoPrintHeader(subtitle: string): string {
   const safeSubtitle = escapeHtml(subtitle);
+  const logoUrl = getLogoFullUrl();
   return `
     <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #3D2414;padding-bottom:8px;margin-bottom:12px">
       <div style="display:flex;align-items:center;gap:12px">
-        <img src="/logo.png" width="54" height="54" style="border-radius:50%;border:1.5px solid #C88A4B;object-fit:cover"/>
+        <img src="${logoUrl}" width="58" height="58" style="border-radius:50%;border:2px solid #C88A4B;object-fit:cover;background:#FAF7F2"/>
         <div>
           <h2 style="margin:0;font-size:16px;color:#3D2414">TAMCO Furniture & 3D Studio</h2>
           <small style="color:#6B5344;font-weight:bold">${safeSubtitle}</small>
@@ -40,11 +48,12 @@ export function getTamcoPrintFooter(): string {
 export function getMultiCurrencySummaryBox(internalPiAmount: number): string {
   const cfg = getPiMarketConfig();
   const safePiAmount = Number.isFinite(internalPiAmount) ? internalPiAmount : 0;
-  
+
   const baseUsd = Number((safePiAmount * cfg.internalNetworkRateUsd).toFixed(2));
-  const externalGlobalPi = cfg.globalExchangeRateUsd > 0 
-    ? Number((baseUsd / cfg.globalExchangeRateUsd).toFixed(2)) 
-    : 0;
+  const externalGlobalPi =
+    cfg.globalExchangeRateUsd > 0
+      ? Number((baseUsd / cfg.globalExchangeRateUsd).toFixed(2))
+      : 0;
   const totalEgp = Math.round(baseUsd * cfg.usdToEgpRate).toLocaleString("en-US");
 
   return `
@@ -70,6 +79,7 @@ export function wrapWithTamcoOfficialDocument(
   includeFooter = true
 ): string {
   const safeTitle = escapeHtml(title);
+  const logoUrl = getLogoFullUrl();
   return `
     <!DOCTYPE html>
     <html lang="ar" dir="rtl">
@@ -82,10 +92,28 @@ export function wrapWithTamcoOfficialDocument(
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
             color: #3D2414; 
             margin: 0; 
+            position: relative;
             -webkit-print-color-adjust: exact; 
             print-color-adjust: exact; 
           }
-          .wm { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; opacity: 0.07; z-index: -1; pointer-events: none; }
+          .wm { 
+            position: fixed; 
+            top: 0; left: 0; right: 0; bottom: 0; 
+            display: flex; 
+            flex-direction: column;
+            align-items: center; 
+            justify-content: center; 
+            opacity: 0.08; 
+            z-index: -1; 
+            pointer-events: none; 
+          }
+          .wm-text {
+            font-size: 28px;
+            font-weight: 900;
+            color: #3D2414;
+            margin-top: 8px;
+            letter-spacing: 2px;
+          }
           .tbl { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
           .tbl th, .tbl td { border: 1px solid #D8C7B4; padding: 8px; text-align: center; }
           .tbl th { background: #FAF7F2; }
@@ -93,7 +121,10 @@ export function wrapWithTamcoOfficialDocument(
         </style>
       </head>
       <body>
-        <div class="wm"><img src="/logo.png" width="400"/></div>
+        <div class="wm">
+          <img src="${logoUrl}" width="340" height="340" style="border-radius:50%;object-fit:cover"/>
+          <div class="wm-text">TAMCO DAMIETTA</div>
+        </div>
         ${getTamcoPrintHeader(subtitle)}
         ${bodyContentHtml}
         ${includeFooter ? getTamcoPrintFooter() : ""}
@@ -101,9 +132,20 @@ export function wrapWithTamcoOfficialDocument(
           window.onload = async () => {
             const imgs = Array.from(document.images);
             await Promise.all(imgs.map(img => img.complete ? Promise.resolve() : new Promise(r => { img.onload = r; img.onerror = r; })));
-            window.print();
+            setTimeout(() => window.print(), 200);
           };
         </script>
       </body>
     </html>`;
+}
+
+export function getTamcoOfficialSealHtml(docRef = "TAMCO-VERIFIED"): string {
+  return `
+    <div style="width:110px;height:110px;margin:4px auto;border:2px dashed #065439;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#065439;text-align:center;">
+      <span style="font-size:8px;font-weight:bold;">TAMCO DAMIETTA</span>
+      <strong style="font-size:11px;">مؤسسة تامكو</strong>
+      <span style="font-size:7.5px;">للأثاث والتصنيع الرقمي</span>
+      <span style="background:#065439;color:#fff;font-size:7.5px;padding:1px 6px;border-radius:4px;margin:2px 0;">ختم رسمي معتمد</span>
+      <span style="font-size:7.5px;font-family:monospace;">${escapeHtml(docRef)}</span>
+    </div>`;
 }

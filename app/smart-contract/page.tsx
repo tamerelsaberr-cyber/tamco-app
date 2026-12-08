@@ -1,105 +1,102 @@
 "use client";
 
-import React, { Suspense } from "react";
+import React, { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowRight, Sparkles } from "lucide-react";
 import { SmartContractSection } from "@/components/tamco/smart-contract-section";
 import { STUDIO_PLANS } from "@/components/tamco/studio-plans-grid";
+import { ContractClientAndPrint } from "@/components/tamco/contract-client-and-print";
+import { CncSmartContractView } from "@/components/tamco/cnc-smart-contract-view";
 import { useTamcoPi } from "@/hooks/useTamcoPi";
+import { usePiAuth } from "@/contexts/pi-auth-context";
+import { getPiMarketConfig } from "@/lib/pi-liquidity-router";
 
 function SmartContractContent() {
   const pi = useTamcoPi();
+  const { isAuthenticated, username } = usePiAuth();
   const searchParams = useSearchParams();
-  const planId = searchParams.get("plan");
-  const selectedPlan = STUDIO_PLANS.find((p) => p.id === planId);
+  const [signedHash, setSignedHash] = useState<string | null>(null);
 
-  const handleExecutePayment = (
-    amount: number,
-    memo: string,
-    metadata: Record<string, unknown>,
-    onVerifiedSuccess: () => void
-  ): void => {
-    void pi.executePiPayment(amount, memo, metadata, onVerifiedSuccess);
+  const cfg = getPiMarketConfig();
+  const isCnc = searchParams.get("type") === "cnc";
+  const planParam = searchParams.get("plan");
+  const selectedPlan = STUDIO_PLANS.find((p) => p.id === planParam || p.label === planParam);
+
+  const cncTitle = searchParams.get("title") || "تصميم حفر رقمي CNC";
+  const cncPricePi = Number(searchParams.get("pricePi") || 0);
+  const cncPriceUsd = Number((cncPricePi * cfg.internalNetworkRateUsd).toFixed(2));
+  const cncPriceEgp = Math.round(cncPriceUsd * cfg.usdToEgpRate);
+
+  const handlePay = (amount: number, memo: string, meta: Record<string, unknown>, onDone: () => void) => {
+    void pi.executePiPayment(amount, memo, meta, onDone);
   };
 
   return (
     <main className="min-h-screen bg-stone-50 py-6 px-4">
-      <div className="mx-auto max-w-4xl">
-        <div className="mb-4 flex items-center justify-between print:hidden">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-100"
-          >
+      <div className="mx-auto max-w-4xl space-y-5">
+        <div className="flex items-center justify-between print:hidden">
+          <Link href={isCnc ? "/cnc" : "/"} className="inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-100">
             <ArrowRight className="h-4 w-4" />
-            <span>العودة للرئيسية</span>
+            <span>{isCnc ? "العودة لاستوديو CNC" : "العودة للرئيسية"}</span>
           </Link>
+          <span className="text-xs font-bold text-[#5C3A21]">🛡️ نظام العقود الذكية والتوثيق المعتمد</span>
         </div>
 
-        {/* عرض شريط الباقة المختارة من الصفحة الرئيسية */}
-        {selectedPlan && (
-          <div className="mb-4 rounded-xl border-2 border-[#C88A4B] bg-[#FAF7F2] p-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-[#05C3A2]" />
-              <div>
-                <p className="text-xs font-bold text-[#6B5344]">الباقة المختارة للعقد الذكي:</p>
-                <p className="text-sm font-extrabold text-[#3D2414]">
-                  {selectedPlan.label} — ({selectedPlan.pricePer} Pi)
-                </p>
-              </div>
+        {pi.piStatus && <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">{pi.piStatus}</p>}
+
+        {isCnc ? (
+          <CncSmartContractView
+            title={cncTitle}
+            wood={searchParams.get("wood") || "زان أحمر مبخر"}
+            dims={searchParams.get("dims") || "1200 × 800 × 15 مم"}
+            pricePi={cncPricePi}
+            priceUsd={cncPriceUsd}
+            priceEgp={cncPriceEgp}
+            isPiUser={isAuthenticated}
+            username={username || ""}
+            onPayPi={(hash) => handlePay(cncPricePi, `CNC: ${cncTitle}`, { type: "cnc", hash }, () => pi.addNewOrder(`CNC: ${cncTitle}`, "CONTRACT"))}
+            onConfirmCash={(hash) => pi.addNewOrder(`CNC كاش: ${cncTitle} (${hash})`, "CONTRACT")}
+          />
+        ) : selectedPlan ? (
+          <div className="space-y-4">
+            <ContractClientAndPrint
+              contractTitle={`عقد اشتراك استوديو تامكو: ${selectedPlan.label}`}
+              totalPriceDisplay={isAuthenticated ? `${selectedPlan.pricePer} Pi` : `$${Number((selectedPlan.pricePer * cfg.internalNetworkRateUsd).toFixed(2))} USD`}
+              defaultUserName={username || ""}
+              defaultPaymentMethod={isAuthenticated ? "pi" : "cash"}
+              contractItems={[
+                { label: "الباقة", value: selectedPlan.label },
+                { label: "العضوية", value: isAuthenticated ? `عضو Pi (${username})` : "عميل خارجي (كاش / USD)" },
+              ]}
+              clauses={["تفعيل أدوات التصميم 3D والـ CNC فور الاعتماد.", "الحفاظ على حقوق الملكية الفكرية للتصاميم."]}
+              onContractReadyToPay={(_c, hash) => setSignedHash(hash)}
+            />
+            <div className="rounded-2xl border-2 border-[#C88A4B] bg-[#FAF7F2] p-4 flex items-center justify-between">
+              <span className="text-xs font-bold text-[#3D2414] flex items-center gap-1"><Sparkles className="w-4 h-4 text-[#05C3A2]" /> {selectedPlan.label}</span>
+              <button
+                type="button"
+                disabled={!signedHash}
+                onClick={() => handlePay(selectedPlan.pricePer, selectedPlan.label, { planId: selectedPlan.id }, () => { pi.activatePro(); pi.addNewOrder(selectedPlan.label, "SUBSCRIPTION"); })}
+                className="px-5 py-2.5 rounded-xl bg-[#05C3A2] text-white font-bold text-xs disabled:opacity-40 cursor-pointer"
+              >
+                🔐 تأكيد وتفعيل الاشتراك
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() =>
-                handleExecutePayment(
-                  selectedPlan.pricePer,
-                  `Tamco Studio: ${selectedPlan.label}`,
-                  { type: "studio_plan", planId: selectedPlan.id },
-                  () => {
-                    pi.activatePro();
-                    pi.addNewOrder(selectedPlan.label, "SUBSCRIPTION");
-                  }
-                )
-              }
-              className="px-4 py-2 rounded-xl bg-[#05C3A2] hover:bg-[#049E8A] text-white font-bold text-xs shadow-sm"
-            >
-              تأكيد وتفعيل الاشتراك الآن
-            </button>
           </div>
+        ) : (
+          <SmartContractSection
+            isPro={pi.isPro}
+            onUpgradePro={() => void pi.executePiPayment(10, "Tamco Pro", { type: "pro" }, pi.activatePro)}
+            onExecutePayment={handlePay}
+            onOrderCreated={(title) => pi.addNewOrder(title, "CONTRACT")}
+          />
         )}
-
-        {pi.piStatus && (
-          <p
-            role="status"
-            aria-live="polite"
-            className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950"
-          >
-            {pi.piStatus}
-          </p>
-        )}
-
-        <SmartContractSection
-          isPro={pi.isPro}
-          onUpgradePro={() => {
-            void pi.executePiPayment(
-              10,
-              "Tamco 3D Studio Pro Subscription",
-              { type: "pro_subscription" },
-              pi.activatePro
-            );
-          }}
-          onExecutePayment={handleExecutePayment}
-          onOrderCreated={(title) => pi.addNewOrder(title, "CONTRACT")}
-        />
       </div>
     </main>
   );
 }
 
 export default function SmartContractPage() {
-  return (
-    <Suspense fallback={<div className="p-8 text-center text-sm">جاري تحميل العقد الذكي...</div>}>
-      <SmartContractContent />
-    </Suspense>
-  );
+  return <Suspense fallback={<div className="p-8 text-center text-sm">جاري التحميل...</div>}><SmartContractContent /></Suspense>;
 }
