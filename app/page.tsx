@@ -1,164 +1,196 @@
-'use client';
-import React, { useState, useEffect } from 'react';
+"use client";
 
-// ترويض نظام TypeScript لكي يقبل وجود Pi في نافذة المتصفح بدون أخطاء فيرسل
-declare global {
-  interface Window {
-    Pi: any;
-  }
-}
-
+import React, { useState } from "react";
+import { Header } from "../components/tamco/header";
+import { PromoBanner } from "../components/tamco/promo-banner";
+import { HeroSection } from "../components/tamco/hero-section";
+import { FeaturedProducts, Product } from "../components/tamco/featured-products";
+import { ProductDetailModal } from "../components/tamco/product-detail-modal";
+import { CartModal } from "../components/tamco/cart-modal";
+import { BottomNav } from "../components/tamco/bottom-nav";
+import { PaidAdsBoard } from "../components/tamco/paid-ads-board";
+import { TrustBar } from "../components/tamco/trust-bar";
+import { ContactComplaints } from "../components/tamco/contact-complaints";
+import { ManufacturingSection } from "../components/tamco/manufacturing-section";
+import { ProfileOrdersSection } from "../components/tamco/profile-orders-section";
+import { TamcoAssistant } from "../components/tamco/tamco-assistant";
+import { SocialShare } from "../components/tamco/social-share";
+import { StudioPlansGrid, STUDIO_PLANS } from "../components/tamco/studio-plans-grid";
+import { useTamcoCart } from "../hooks/useTamcoCart";
+import { useTamcoPi } from "../hooks/useTamcoPi";
+import { useTamcoNavigation } from "../hooks/use-tamco-navigation";
+import { usePiAuth } from "../contexts/pi-auth-context";
+import { CncHeroBanner } from "../components/cnc/cnc-hero-banner";
+import { StudioPlansBanner } from "../components/tamco/studio-plans-banner";
 export default function HomePage() {
-  const [loading, setLoading] = useState(false);
-  const [status, setStatus] = useState('');
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [selectedPlan, setSelectedPlan] = useState<number>(1);
 
-  // خطوة سحرية: تهيئة حزمة Pi فور تصفح التطبيق من داخل Pi Browser
-  useEffect(() => {
-    if (typeof window !== 'undefined' && window.Pi) {
-      try {
-        window.Pi.init({ version: "2.0", sandbox: true });
-        console.log("حزمة Pi جاهزة للعمل في وضع التجربة");
-      } catch (err) {
-        console.error("خطأ أثناء تهيئة حزمة Pi:", err);
+  const nav = useTamcoNavigation();
+  const cart = useTamcoCart();
+  const pi = useTamcoPi();
+  const { isAuthenticated, username, verifyPiAccount, logoutPiAccount } = usePiAuth();
+
+  const handleCartCheckout = () => {
+    if (cart.totalAmount <= 0) return;
+    const itemNames = cart.cartItems.map((i) => i.product.name);
+
+    if (!isAuthenticated) {
+      pi.addNewOrder(itemNames.join(", "), "CASH");
+      cart.clearCart();
+      cart.setIsCartOpen(false);
+      nav.setActiveTab("profile");
+      return;
+    }
+
+    pi.executePiPayment(
+      Number(cart.totalAmount.toFixed(2)),
+      `Tamco Store Order (${cart.totalCount} items)`,
+      { type: "cart_checkout", items: itemNames },
+      () => {
+        pi.addNewOrder(itemNames.join(", "), "ORD");
+        cart.clearCart();
+        cart.setIsCartOpen(false);
+        nav.setActiveTab("profile");
       }
-    }
-  }, []);
-
-  const handlePiPayment = async () => {
-    
-    setLoading(true);
-    setStatus('جاري الاتصال بمحفظة Pi...');
-
-    try {
-      const Pi = window.Pi;
-
-      // تفعيل المصادقة للحصول على اسم المستخدم وتصريح المدفوعات أولاً
-      const auth = await Pi.authenticate(['username', 'payments'], (incompletePayment: any) => {
-        console.log("تم العثور على معاملة معلقة:", incompletePayment);
-        // هنا يمكنك إرسال المعاملة المعلقة لسيرفرك لتصفيتها إن وجدت
-      });
-
-      // بدء عملية الدفع والتوثيق المباشرة
-      const payment = await Pi.createPayment({
-        amount: 1,
-        memo: "Tamco Clean توثيق وتفعيل حساب تطبيق",
-        metadata: { id: "user_verification_pi" },
-      }, {
-        onReadyForServerApproval: async (paymentId: string) => {
-          setStatus('جاري إرسال الموافقة التلقائية للمطور...');
-          try {
-            const response = await fetch('/api/pi-payment', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ paymentId, action: 'approve' }),
-            });
-            if (!response.ok) throw new Error('فشلت موافقة السيرفر الداخلي');
-            return paymentId;
-          } catch (error) {
-            console.error("Approval error:", error);
-            setStatus('فشل تأكيد الدفع من السيرفر');
-            setLoading(false);
-          }
-        },
-        onReadyForServerCompletion: async (paymentId: string, txid: string) => {
-          setStatus('جاري التفعيل والتوثيق بنجاح! جاري التحديث...');
-          try {
-            await fetch('/api/pi-payment', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ paymentId, action: 'complete', txid }),
-            });
-            window.location.reload();
-          } catch (error) {
-            console.error("Completion error:", error);
-            setLoading(false);
-          }
-        },
-        onCancel: (paymentId: string) => {
-          setStatus('تم إلغاء عملية الدفع من قبل المستخدم');
-          setLoading(false);
-        },
-        onError: (error: any, paymentId?: string) => {
-          setStatus('حدث خطأ أثناء المعالجة، يرجى المحاولة لاحقاً');
-          setLoading(false);
-          console.error("Pi SDK Error:", error);
-        }
-      });
-
-    } catch (err) {
-      setStatus('فشلت العملية، يرجى إعادة المحاولة المباشرة');
-      setLoading(false);
-      console.error("Global Error:", err);
-    }
+    );
+  };
+const openSmartContractWithPlan = (planIndex: number) => {
+    setSelectedPlan(planIndex);
+    const plan = STUDIO_PLANS[planIndex] || STUDIO_PLANS[0];
+    // الانتقال لصفحة العقد الذكي مع تمرير اسم الباقة والسعر
+    window.location.href = `/smart-contract?plan=${encodeURIComponent(plan.id)}&price=${plan.pricePer}`;
+  };
+  const featuredProps: any = {
+    selectedCategory: nav.selectedCategory,
+    searchQuery,
+    isPiMember: isAuthenticated,
+    onAddToCart: cart.addToCart,
+    onProductClick: (product: Product) => setSelectedProduct(product),
   };
 
+  const activePlanObj = STUDIO_PLANS[selectedPlan] || STUDIO_PLANS[0];
+
   return (
-    <div style={{ padding: '40px', fontFamily: 'Arial, sans-serif' }}>
-      <div style={{ maxWidth: '500px', margin: '60px auto', textAlign: 'center' }}>
-        <h1 style={{ color: '#05b21b', fontSize: '28px', marginBottom: '20px' }}>توثيق حساب تامكو</h1>
-        {status && <p style={{ fontSize: '18px', color: '#4b5563', marginBottom: '20px' }}>{status}</p>}
-        
-        <button
-          onClick={handlePiPayment}
-          disabled={loading}
-          style={{
-            backgroundColor: loading ? '#9333ea' : '#04d21b',
-            color: '#fff',
-            border: 'none',
-            padding: '15px 30px',
-            fontSize: '18px',
-            borderRadius: '8px',
-            cursor: loading ? 'not-allowed' : 'pointer',
-            width: '100%',
-            fontWeight: 'bold',
-            transition: '0.3s'
-          }}
-        >
-          {loading ? '...جاري معالجة التوثيق' : 'اضغط هنا لإجراء دفع تجريبي'}
-        </button>
+    <div className="min-h-screen bg-[#F9F6F0] text-[#5C3A21] pb-24">
+      <Header
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        cartCount={cart.totalCount}
+        onOpenCart={() => cart.setIsCartOpen(true)}
+        onCartClick={() => cart.setIsCartOpen(true)}
+        onSearchClick={() => nav.setActiveTab("catalog")}
+        onSelectTab={nav.handleTabChange}
+      />
+
+      <div className="bg-[#FAF7F2] border-b border-[#D8C7B4] px-4 py-2 text-xs flex flex-wrap justify-between items-center max-w-7xl mx-auto">
+        {isAuthenticated ? (
+          <>
+            <span className="font-bold text-[#065439]">
+              🛡️ مرحباً {username} • أنت تتصفح الآن بنظام أعضاء شبكة Pi المعتمد
+            </span>
+            <button type="button" onClick={logoutPiAccount} className="text-red-700 font-bold hover:underline cursor-pointer">
+              الخروج لوضع العميل الخارجي (كاش)
+            </button>
+          </>
+        ) : (
+          <>
+            <span className="font-bold text-[#3D2414]">
+              🏢 وضع التعاقد المباشر والمعارض (الأسعار النقدية بالجنيه والعملات اليومية)
+            </span>
+            <button type="button" onClick={() => verifyPiAccount()} className="px-3 py-1 bg-[#065439] text-white font-bold rounded hover:bg-[#086e4b] transition cursor-pointer">
+              التحقق بحساب Pi للدخول لبوابة الأعضاء
+            </button>
+          </>
+        )}
       </div>
-    </div>
-  );
-}
-export function PiPaymentButton() {
-  const handlePayment = async () => {
-    try {
-      if (!window.Pi) {
-        alert("يرجى فتح الموقع من داخل متصفح Pi Browser الرسمي لإتمام العملية");
-        return;
-      }
-      
-      await window.Pi.createPayment({
-        amount: 0.1,
-        memo: "Test Transaction",
-        metadata: { appId: "tamco7478" }
-      }, {
-        onReadyForServerApproval: async (paymentId) => {
-          await fetch('/api/payments', { 
-            method: 'POST', 
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ paymentId }) 
-          });
-        },
-        onReadyForServerCompletion: (paymentId, txid) => {
-          alert("مبروك! اكتملت المعاملة بنجاح وتفعل التوثيق");
-        },
-        onCancel: () => console.log("Cancelled"),
-        onError: (err) => alert("خطأ في الدفع: " + err.message)
-      });
-    } catch (e) {
-      alert("حدث خطأ: " + e.message);
-    }
-  };
 
-  return (
-    <div style={{ display: 'flex', justifyContent: 'center', margin: '50px 0' }}>
-      <button 
-        onClick={handlePayment}
-        style={{ padding: '15px 30px', backgroundColor: '#eac024', color: '#000', borderRadius: '8px', fontSize: '18px', fontWeight: 'bold', border: 'none', cursor: 'pointer' }}
-      >
-        اضغط هنا لتأكيد الدفع التجريبي وتفعيل الخطوة 10
-      </button>
+      {isAuthenticated && pi.piStatus && (
+        <div className="bg-amber-500/15 border-b border-amber-500/30 px-4 py-2 text-center text-sm font-medium text-[#5C3A21]">
+          {pi.piStatus}
+        </div>
+      )}
+
+      <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-4 space-y-6">
+        {nav.activeTab === "home" && (
+          <>
+            <PromoBanner />
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+              <HeroSection onStartStudio={nav.openStudioPage} onOpenStudio={nav.openStudioPage} />
+              <PaidAdsBoard {...({ selected: nav.selectedCategory, onSelect: nav.setSelectedCategory, hasCurrency: isAuthenticated } as any)} />
+            </div>
+
+            <div id="products" className="space-y-6">
+              <FeaturedProducts {...featuredProps} />
+            </div>
+<div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+  <StudioPlansBanner selectedPlan={selectedPlan} onSelectPlan={openSmartContractWithPlan} isAuthenticated={isAuthenticated} />
+  <CncHeroBanner onOpenCncPage={nav.openCncPage} isPiMember={isAuthenticated} />
+</div>
+            
+            
+            <div id="contracts" className="space-y-6">
+              <ManufacturingSection />
+              <TrustBar />
+              <div id="contact" className="space-y-4">
+                <ContactComplaints />
+                <SocialShare />
+              </div>
+            </div>
+          </>
+        )}
+
+        {nav.activeTab === "catalog" && (
+          <div className="pt-2 space-y-4">
+            <div className="flex items-center justify-between bg-white px-4 py-2 rounded-xl border border-[#E6DCD3]">
+              <span className="text-xs font-bold text-[#3D2414]">
+                القسم المعروض: {nav.selectedCategory === "all" ? "جميع المنتجات" : nav.selectedCategory}
+              </span>
+              <button type="button" onClick={nav.resetToHome} className="text-xs font-bold text-[#05C3A2] hover:underline">
+                العودة للرئيسية
+              </button>
+            </div>
+            <FeaturedProducts {...featuredProps} />
+          </div>
+        )}
+
+        {nav.activeTab === "favorites" && (
+          <div className="max-w-5xl mx-auto py-4">
+            <FeaturedProducts {...featuredProps} />
+          </div>
+        )}
+
+        {nav.activeTab === "profile" && (
+          <ProfileOrdersSection
+            orders={pi.orders}
+            cartCount={cart.totalCount}
+            totalCartAmount={cart.totalAmount}
+            onCheckoutCart={handleCartCheckout}
+          />
+        )}
+      </main>
+
+      <ProductDetailModal
+        {...({
+          product: selectedProduct,
+          onClose: () => setSelectedProduct(null),
+          onAddToCart: cart.addToCart,
+          isPiMember: isAuthenticated,
+        } as any)}
+      />
+      <CartModal
+        {...({
+          isOpen: cart.isCartOpen,
+          items: cart.cartItems.map((i) => ({ ...i.product, qty: i.quantity })),
+          onClose: () => cart.setIsCartOpen(false),
+          onUpdateQty: cart.updateQty,
+          onRemove: cart.removeFromCart,
+          hasCurrency: isAuthenticated,
+        } as any)}
+      />
+      <TamcoAssistant />
+      <BottomNav active={nav.activeTab} onTabChange={nav.handleTabChange} />
     </div>
   );
 }

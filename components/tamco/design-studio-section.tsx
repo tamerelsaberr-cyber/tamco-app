@@ -1,99 +1,130 @@
 "use client";
 
-import { useState } from "react";
-import { Box, Cpu, Timer, ChevronLeft, CheckCircle } from "lucide-react";
-
-const plans = [
-  { label: "30 دقيقة", price: 25, unit: "ر.س" },
-  { label: "ساعة كاملة", price: 45, unit: "ر.س" },
-  { label: "3 ساعات", price: 110, unit: "ر.س" },
-];
+import { useState, useEffect } from "react";
+import { SupportedCurrency } from "../../lib/exchange-engine";
+import { getPiClient } from "../../lib/pi-mock";
+import { RoomData } from "./room-measurements-box";
+import { STUDIO_PLANS } from "./studio-plans-grid";
+import { Interactive3DCanvas } from "../studio-3d/interactive-3d-canvas";
+import { StudioHeader } from "./studio-header";
+import { StudioRightTools } from "./studio-right-tools";
+import { StudioLeftPlans } from "./studio-left-plans";
 
 export function DesignStudioSection() {
-  const [selected, setSelected] = useState(1);
-  const [requestSent, setRequestSent] = useState(false);
+  const [selected, setSelected] = useState(0);
+  const [isProActive, setIsProActive] = useState(false);
+  const [statusMessage, setStatusMessage] = useState("");
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [localCurrency, setLocalCurrency] = useState<SupportedCurrency>("EGP");
+  const [isDecoratorMode, setIsDecoratorMode] = useState(false);
+  const [isCanvasOpen, setIsCanvasOpen] = useState(true);
+  const [cameraSnapshot, setCameraSnapshot] = useState<string | null>(null);
+  const [savedRoom, setSavedRoom] = useState<RoomData | null>(null);
+  const [showRightSidebar, setShowRightSidebar] = useState(true);
+  const [showLeftSidebar, setShowLeftSidebar] = useState(true);
 
-  const handleRequest = () => {
-    setRequestSent(true);
-    setTimeout(() => setRequestSent(false), 3000);
+  useEffect(() => {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+    if (tz.includes("Riyadh")) setLocalCurrency("SAR");
+    else if (tz.includes("Dubai")) setLocalCurrency("AED");
+    if (localStorage.getItem("tamco_3d_pro") === "true") setIsProActive(true);
+  }, []);
+
+  const handleLaunch = async () => {
+    if (STUDIO_PLANS[selected].type === "subscription") {
+      setIsProcessing(true);
+      try {
+        const piClient = getPiClient();
+        await piClient.authenticate(["payments"], () => {});
+        localStorage.setItem("tamco_3d_pro", "true");
+        setIsProActive(true);
+        setStatusMessage("Monthly 3D Studio Pro Activated.");
+      } catch (e: any) {
+        setStatusMessage(e?.message || "Subscription failed.");
+      } finally {
+        setIsProcessing(false);
+      }
+      return;
+    }
+    setIsCanvasOpen(true);
+    setStatusMessage(`3D Workspace Ready (${savedRoom?.length || 460}x${savedRoom?.width || 380} cm)`);
   };
 
+  const centerCols =
+    showRightSidebar && showLeftSidebar
+      ? "lg:col-span-6"
+      : showRightSidebar || showLeftSidebar
+      ? "lg:col-span-9"
+      : "lg:col-span-12";
+
   return (
-    <section id="studio" className="mx-4 mb-5">
-      <div className="flex items-center gap-2 mb-3">
-        <Box size={18} className="text-accent" />
-        <h2 className="text-base font-bold text-foreground">استوديو التصميم الثلاثي</h2>
-      </div>
+    <section id="studio" className="mb-5 w-full">
+      <StudioHeader
+        isProActive={isProActive}
+        isCanvasOpen={isCanvasOpen}
+        setIsCanvasOpen={setIsCanvasOpen}
+        isDecoratorMode={isDecoratorMode}
+        setIsDecoratorMode={setIsDecoratorMode}
+        showRightSidebar={showRightSidebar}
+        setShowRightSidebar={setShowRightSidebar}
+        showLeftSidebar={showLeftSidebar}
+        setShowLeftSidebar={setShowLeftSidebar}
+      />
 
-      {/* Description Card */}
-      <div className="bg-card border border-border rounded-2xl p-4 mb-3 shadow-sm">
-        <p className="text-sm text-foreground leading-relaxed mb-3">
-          شاهد أثاثك في مكانه الحقيقي قبل الشراء! ارفع صورة غرفتك واختر الأثاث لترى كيف يبدو بأبعاده الحقيقية باستخدام تقنية الواقع المعزز.
-        </p>
-        <div className="flex gap-3">
-          <div className="flex items-center gap-1.5">
-            <Cpu size={14} className="text-accent" />
-            <span className="text-xs text-muted-foreground">تصميم ذكي</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <Timer size={14} className="text-accent" />
-            <span className="text-xs text-muted-foreground">نتائج فورية</span>
-          </div>
-        </div>
-      </div>
+      <div className="bg-[#FAF7F4] rounded-b-2xl p-2 border border-t-0 border-[#E6DCD3] grid grid-cols-1 lg:grid-cols-12 gap-2 min-h-[650px]">
+        {showRightSidebar && (
+          <StudioRightTools
+            isDecoratorMode={isDecoratorMode}
+            onSaveRoom={setSavedRoom}
+            onCameraCapture={(dims) => {
+              setSavedRoom((prev) => ({ ...prev, ...dims }));
+              setCameraSnapshot(dims.snapshot);
+              setIsCanvasOpen(true);
+            }}
+          />
+        )}
 
-      {/* Preview Image */}
-      <div className="rounded-2xl overflow-hidden bg-secondary border border-border mb-3 relative">
-        <img
-          src="/placeholder.svg?height=180&width=400"
-          alt="معاينة التصميم الثلاثي"
-          className="w-full h-44 object-cover"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent flex items-end p-4">
-          <span className="text-white text-sm font-semibold">معاينة الأثاث في غرفتك</span>
-        </div>
-      </div>
-
-      {/* Pricing Plans */}
-      <div className="bg-card border border-border rounded-2xl p-4 shadow-sm">
-        <p className="text-xs font-semibold text-foreground mb-3">اختر مدة الاستخدام</p>
-        <div className="grid grid-cols-3 gap-2 mb-4">
-          {plans.map((plan, i) => (
-            <button
-              key={i}
-              onClick={() => setSelected(i)}
-              className={`rounded-xl p-3 text-center border-2 transition-colors ${
-                selected === i
-                  ? "border-accent bg-accent/10"
-                  : "border-border bg-secondary/50"
-              }`}
-            >
-              <p className="text-xs font-semibold text-foreground mb-0.5">{plan.label}</p>
-              <p className="text-sm font-bold text-accent">
-                {plan.price} {plan.unit}
-              </p>
-            </button>
-          ))}
-        </div>
-        <button
-          onClick={handleRequest}
-          className="w-full flex items-center justify-center gap-2 bg-primary text-primary-foreground font-semibold text-sm py-3 rounded-xl active:scale-[0.98] transition-transform"
-        >
-          {requestSent ? (
-            <>
-              <CheckCircle size={16} />
-              تم إرسال الطلب!
-            </>
+        <main className={`${centerCols} bg-white rounded-xl border border-[#E6DCD3] overflow-hidden flex flex-col min-h-[550px]`}>
+          {isCanvasOpen ? (
+            <Interactive3DCanvas
+              roomLengthCm={Number(savedRoom?.length) || 460}
+              roomWidthCm={Number(savedRoom?.width) || 380}
+              roomHeightCm={Number(savedRoom?.height) || 300}
+              roomType={savedRoom?.roomType || "Living Room"}
+              backgroundImage={cameraSnapshot}
+              isDecoratorMode={isDecoratorMode}
+              onExportDesign={(items, price) =>
+                setStatusMessage(`Approved ${items.length} pieces (${price} Pi).`)
+              }
+            />
           ) : (
-            <>
-              ابدأ التصميم الآن
-              <ChevronLeft size={16} />
-            </>
+            <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
+              <p className="text-sm font-bold text-[#3D2414]">شاشة العرض مخفية</p>
+              <button
+                type="button"
+                onClick={() => setIsCanvasOpen(true)}
+                className="mt-3 px-4 py-2 rounded-lg bg-[#C88A4B] text-white text-xs font-bold"
+              >
+                إظهار شاشة العرض 3D
+              </button>
+            </div>
           )}
-        </button>
-        <p className="text-[10px] text-muted-foreground text-center mt-2">
-          يمكنك أيضاً الاستعانة بفريق مصممينا مقابل رسوم إضافية
-        </p>
+          {statusMessage && (
+            <div className="bg-[#FAF7F4] border-t border-[#E6DCD3] px-3 py-1.5 text-center text-xs font-bold text-[#3D2414]">
+              {statusMessage}
+            </div>
+          )}
+        </main>
+
+        {showLeftSidebar && (
+          <StudioLeftPlans
+            selected={selected}
+            onSelect={setSelected}
+            localCurrency={localCurrency}
+            isProcessing={isProcessing}
+            onLaunch={handleLaunch}
+          />
+        )}
       </div>
     </section>
   );

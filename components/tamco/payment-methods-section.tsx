@@ -1,43 +1,102 @@
 "use client";
 
-import { CreditCard, Smartphone, ArrowLeftRight, Pi } from "lucide-react";
+import { useState } from "react";
 
-const methods = [
-  { icon: Pi, label: "Pi Network", desc: "ادفع بعملة باي", color: "bg-purple-50 text-purple-700" },
-  { icon: CreditCard, label: "PayNow حملة", desc: "دفع فوري آمن", color: "bg-blue-50 text-blue-700" },
-  { icon: ArrowLeftRight, label: "تحويل 50%", desc: "دفع مقسّم على مرحلتين", color: "bg-green-50 text-green-700" },
-  { icon: Smartphone, label: "TrustCoin", desc: "عملة رقمية موثوقة", color: "bg-orange-50 text-orange-700" },
-];
+interface PaymentMethodsProps {
+  amount?: number;
+  memo?: string;
+  metadata?: Record<string, any>;
+  onPaymentSuccess?: (txid: string) => void;
+}
 
-export function PaymentMethodsSection() {
+export function PaymentMethodsSection({
+  amount = 5,
+  memo = "Tamco Smart Contract Payment",
+  metadata = {},
+  onPaymentSuccess,
+}: PaymentMethodsProps) {
+  const [statusMsg, setStatusMsg] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const handlePiPayment = async () => {
+    setLoading(true);
+    setStatusMsg("Connecting to Pi Wallet...");
+
+    try {
+      const piSDK = (window as any).Pi;
+      if (!piSDK) {
+        setStatusMsg("Please open this app inside Pi Browser.");
+        setLoading(false);
+        return;
+      }
+
+      piSDK.init({ version: "2.0", sandbox: true });
+
+      await piSDK.authenticate(["username", "payments"], async (incomplete: any) => {
+        if (incomplete?.identifier) {
+          await fetch("/api/pi/complete", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              paymentId: incomplete.identifier,
+              txid: incomplete.transaction?.txid || "",
+            }),
+          });
+        }
+      });
+
+      piSDK.createPayment(
+        { amount, memo, metadata },
+        {
+          onReadyForServerApproval: async (paymentId: string) => {
+            setStatusMsg("Approving transaction...");
+            await fetch("/api/pi/approve", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ paymentId }),
+            });
+          },
+          onReadyForServerCompletion: async (paymentId: string, txid: string) => {
+            await fetch("/api/pi/complete", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ paymentId, txid }),
+            });
+            setLoading(false);
+            setStatusMsg("Payment verified on Pi Blockchain!");
+            if (onPaymentSuccess) onPaymentSuccess(txid);
+          },
+          onCancel: () => {
+            setLoading(false);
+            setStatusMsg("Payment cancelled.");
+          },
+          onError: (err: any) => {
+            setLoading(false);
+            setStatusMsg("Payment error: " + (err?.message || "Failed"));
+          },
+        }
+      );
+    } catch (err: any) {
+      setLoading(false);
+      setStatusMsg("Connection failed: " + (err?.message || "Check permissions"));
+    }
+  };
+
   return (
-    <section id="payment" className="mx-4 mb-5">
-      <h2 className="text-base font-bold text-foreground mb-3">طرق الدفع المتاحة</h2>
-      <div className="grid grid-cols-2 gap-3">
-        {methods.map((method) => {
-          const Icon = method.icon;
-          return (
-            <div
-              key={method.label}
-              className="bg-card border border-border rounded-2xl p-4 flex flex-col gap-2 shadow-sm"
-            >
-              <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${method.color}`}>
-                <Icon size={18} />
-              </div>
-              <p className="text-xs font-bold text-foreground">{method.label}</p>
-              <p className="text-[11px] text-muted-foreground leading-relaxed">{method.desc}</p>
-            </div>
-          );
-        })}
-      </div>
-      <div className="mt-3 bg-primary/5 border border-primary/20 rounded-xl p-3 text-center">
-        <p className="text-xs text-foreground font-medium">
-          جميع المدفوعات مؤمّنة ومشفّرة بالكامل
-        </p>
-        <p className="text-[11px] text-muted-foreground mt-0.5">
-          مرتبط بمنصات التصميم العالمية
-        </p>
-      </div>
-    </section>
+    <div className="space-y-2">
+      <button
+        type="button"
+        disabled={loading}
+        onClick={handlePiPayment}
+        className="w-full py-3.5 px-4 rounded-xl bg-primary text-primary-foreground font-bold shadow-sm hover:opacity-90 disabled:opacity-50 transition"
+      >
+        {loading ? "Processing Pi Payment..." : `Pay ${amount} Pi & Confirm Contract`}
+      </button>
+      {statusMsg && (
+        <p className="text-xs text-center text-muted-foreground">{statusMsg}</p>
+      )}
+    </div>
   );
 }
+
+export default PaymentMethodsSection;

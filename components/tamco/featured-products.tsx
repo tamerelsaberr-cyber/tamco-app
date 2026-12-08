@@ -1,120 +1,142 @@
 "use client";
 
-import { useState } from "react";
-import { Heart, ShoppingCart, Star } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { useState, useEffect } from "react";
+import { SupportedCurrency } from "../../lib/exchange-engine";
+import { PRODUCTS, Product, AR_LABELS } from "./products-data";
+import { usePiAuth } from "../../contexts/pi-auth-context";
+import { ProductCardItem } from "./product-card-item";
 
-export interface Product {
-  id: number;
-  name: string;
-  category: string;
-  price: number;
-  currency: string;
-  rating: number;
-  reviews: number;
-  image: string;
-  badge?: string;
-  isNew?: boolean;
-}
-
-const products: Product[] = [
-  { id: 1, name: "طاولة طعام خشب الجوز", category: "أثاث منزلي", price: 2850, currency: "ر.س", rating: 4.8, reviews: 124, image: "/placeholder.svg?height=220&width=200", badge: "الأكثر مبيعاً" },
-  { id: 2, name: "كنبة كلاسيك 3 مقاعد", category: "أثاث منزلي", price: 4200, currency: "ر.س", rating: 4.7, reviews: 98, image: "/placeholder.svg?height=220&width=200", isNew: true },
-  { id: 3, name: "مكتب تنفيذي راقي", category: "أثاث مكتبي", price: 3100, currency: "ر.س", rating: 4.9, reviews: 67, image: "/placeholder.svg?height=220&width=200" },
-  { id: 4, name: "خزانة ملابس 6 أبواب", category: "أثاث منزلي", price: 5600, currency: "ر.س", rating: 4.6, reviews: 43, image: "/placeholder.svg?height=220&width=200", badge: "تخفيض 15%" },
-  { id: 5, name: "كرسي مكتبي أرغونوميك", category: "أثاث مكتبي", price: 1400, currency: "ر.س", rating: 4.5, reviews: 210, image: "/placeholder.svg?height=220&width=200", isNew: true },
-  { id: 6, name: "ركيزة ديكور خشبية", category: "الديكور", price: 680, currency: "ر.س", rating: 4.4, reviews: 55, image: "/placeholder.svg?height=220&width=200" },
-];
+export type { Product };
+export { PRODUCTS };
 
 interface FeaturedProductsProps {
-  onAddToCart?: (product: Product) => void;
+  selectedCategory?: string;
+  searchQuery?: string;
+  isPiMember?: boolean;
+  onSelectProduct?: (product: Product) => void;
   onProductClick?: (product: Product) => void;
+  onAddToCart?: (product: Product) => void;
 }
 
-export function FeaturedProducts({ onAddToCart, onProductClick }: FeaturedProductsProps) {
-  const [liked, setLiked] = useState<Set<number>>(new Set());
+const FOLDER_MAP: Record<number, { folder: string; index: number }> = {
+  1: { folder: "dining-rooms", index: 0 },
+  2: { folder: "living", index: 1 },
+  3: { folder: "living", index: 2 },
+  4: { folder: "bedrooms", index: 0 },
+  5: { folder: "bedrooms", index: 1 },
+  6: { folder: "office", index: 0 },
+  7: { folder: "office", index: 1 },
+  8: { folder: "decor", index: 0 },
+  9: { folder: "home-furniture", index: 0 },
+  10: { folder: "manufacturing", index: 1 },
+  11: { folder: "paints", index: 0 },
+  12: { folder: "kids", index: 0 },
+};
 
-  const toggleLike = (id: number, e: React.MouseEvent) => {
-    e.stopPropagation();
-    setLiked((prev) => {
-      const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
-      return next;
-    });
-  };
+function detectVisitorCurrency(): SupportedCurrency {
+  if (typeof window === "undefined") return "EGP";
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+  if (tz.includes("Riyadh")) return "SAR";
+  if (tz.includes("Dubai")) return "AED";
+  if (tz.includes("Europe")) return "EUR";
+  return "EGP";
+}
+
+export function FeaturedProducts({
+  selectedCategory = "all",
+  searchQuery = "",
+  isPiMember,
+  onSelectProduct,
+  onProductClick,
+  onAddToCart,
+}: FeaturedProductsProps) {
+  const { isAuthenticated } = usePiAuth();
+  const showPiPricing = isPiMember !== undefined ? isPiMember : isAuthenticated;
+
+  const [favorites, setFavorites] = useState<number[]>([]);
+  const [localCurrency, setLocalCurrency] = useState<SupportedCurrency>("EGP");
+  const [activeCategory, setActiveCategory] = useState<string>(selectedCategory || "all");
+  const [activeThumbs, setActiveThumbs] = useState<Record<number, number>>({});
+  const [realImages, setRealImages] = useState<Record<string, string[]>>({});
+
+  useEffect(() => {
+    setLocalCurrency(detectVisitorCurrency());
+    fetch("/api/featured-images")
+      .then((res) => res.json())
+      .then((data) => setRealImages(data))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (selectedCategory) setActiveCategory(selectedCategory);
+  }, [selectedCategory]);
+
+  const filteredProducts = PRODUCTS.filter((p) => {
+    const isAll = !activeCategory || activeCategory === "all" || activeCategory === AR_LABELS.all;
+    const matchesCat = isAll || p.categoryKey === activeCategory || p.category === activeCategory;
+    const matchesSearch =
+      !searchQuery ||
+      p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      p.category.toLowerCase().includes(searchQuery.toLowerCase());
+    return matchesCat && matchesSearch;
+  });
+
+  const uniqueProducts = Array.from(new Map(filteredProducts.map((item) => [item.id, item])).values());
 
   return (
-    <section className="px-4 pb-5" id="living">
+    <section id="products" className="mb-6">
       <div className="flex items-center justify-between mb-3">
-        <h2 className="text-base font-bold text-foreground">منتجات مميزة</h2>
-        <a href="#" className="text-xs text-accent font-medium">عرض الكل</a>
+        <div className="flex items-center gap-2">
+          <h2 className="text-lg font-bold text-[#3D2414]">{AR_LABELS.featuredTitle}</h2>
+          <span className="text-[11px] font-semibold bg-[#EAE1D8] text-[#5C3A21] px-2 py-0.5 rounded-full">
+            {showPiPricing ? `Pi • USD • ${localCurrency}` : `${localCurrency} • USD`}
+          </span>
+        </div>
+        <span className="text-xs font-bold text-[#C88A4B]">
+          {uniqueProducts.length} {AR_LABELS.productUnit}
+        </span>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        {products.map((product) => (
-          <div
-            key={product.id}
-            className="bg-card rounded-2xl overflow-hidden shadow-sm border border-border active:scale-[0.98] transition-transform cursor-pointer"
-            onClick={() => onProductClick?.(product)}
-          >
-            {/* Image */}
-            <div className="relative bg-secondary">
-              <img
-                src={product.image}
-                alt={product.name}
-                className="w-full h-36 object-cover"
-              />
-              {/* Badge */}
-              {product.badge && (
-                <span className="absolute top-2 right-2 bg-accent text-accent-foreground text-[10px] font-bold px-2 py-0.5 rounded-full">
-                  {product.badge}
-                </span>
-              )}
-              {product.isNew && (
-                <span className="absolute top-2 right-2 bg-primary text-primary-foreground text-[10px] font-bold px-2 py-0.5 rounded-full">
-                  جديد
-                </span>
-              )}
-              {/* Like button */}
-              <button
-                onClick={(e) => toggleLike(product.id, e)}
-                className="absolute top-2 left-2 w-7 h-7 bg-card/80 backdrop-blur-sm rounded-full flex items-center justify-center"
-                aria-label="أضف للمفضلة"
-              >
-                <Heart
-                  size={14}
-                  className={liked.has(product.id) ? "fill-red-500 text-red-500" : "text-muted-foreground"}
-                />
-              </button>
-            </div>
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+        {uniqueProducts.map((product) => {
+          const mapping = FOLDER_MAP[product.id];
+          const folderFiles = mapping ? realImages[mapping.folder] || [] : [];
+          const gallery =
+            folderFiles.length > 0
+              ? [...folderFiles.slice(mapping.index % folderFiles.length), ...folderFiles.slice(0, mapping.index % folderFiles.length)].slice(0, 4)
+              : product.images?.length
+              ? Array.from(new Set(product.images))
+              : [product.image || "/placeholder.jpg"];
 
-            {/* Info */}
-            <div className="p-3">
-              <p className="text-[10px] text-muted-foreground mb-0.5">{product.category}</p>
-              <h3 className="text-xs font-semibold text-foreground leading-tight mb-1.5 text-balance">
-                {product.name}
-              </h3>
-              {/* Rating */}
-              <div className="flex items-center gap-1 mb-2">
-                <Star size={10} className="fill-[oklch(0.72_0.13_70)] text-[oklch(0.72_0.13_70)]" />
-                <span className="text-[10px] text-muted-foreground">{product.rating} ({product.reviews})</span>
-              </div>
-              {/* Price + Cart */}
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-bold text-primary">
-                  {product.price.toLocaleString("ar-SA")} {product.currency}
-                </span>
-                <button
-                  onClick={(e) => { e.stopPropagation(); onAddToCart?.(product); }}
-                  className="w-7 h-7 bg-primary rounded-full flex items-center justify-center active:scale-90 transition-transform"
-                  aria-label="أضف للسلة"
-                >
-                  <ShoppingCart size={13} className="text-primary-foreground" />
-                </button>
-              </div>
-            </div>
-          </div>
-        ))}
+          const thumbIdx = activeThumbs[product.id] || 0;
+          const displayImage = gallery[thumbIdx] || gallery[0];
+
+          return (
+            <ProductCardItem
+              key={product.id}
+              product={product}
+              gallery={gallery}
+              activeThumbIndex={thumbIdx}
+              isFav={favorites.includes(product.id)}
+              showPiPricing={showPiPricing}
+              localCurrency={localCurrency}
+              onSelectThumb={(idx) => setActiveThumbs((prev) => ({ ...prev, [product.id]: idx }))}
+              onToggleFav={(e) => {
+                e.stopPropagation();
+                setFavorites((prev) => (prev.includes(product.id) ? prev.filter((id) => id !== product.id) : [...prev, product.id]));
+              }}
+              onCardClick={() => {
+                const selected = { ...product, image: displayImage, images: gallery };
+                onSelectProduct?.(selected);
+                onProductClick?.(selected);
+              }}
+              onAddToCart={(e) => {
+                e.stopPropagation();
+                onAddToCart?.({ ...product, image: displayImage });
+              }}
+            />
+          );
+        })}
       </div>
     </section>
   );

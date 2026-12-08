@@ -1,106 +1,133 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
+import { HERO_SLIDES } from "./hero-slides";
+import { useTamcoLang } from "@/app/TamcoLanguageprovider";
 
-const slides = [
-  {
-    id: 1,
-    title: "أثاث بجودة عالمية",
-    subtitle: "صُنع بأيدٍ خبيرة لمنزلك المثالي",
-    cta: "تسوّق الآن",
-    href: "#living",
-    bg: "from-[oklch(0.24_0.06_40)] to-[oklch(0.38_0.08_42)]",
-    image: "/placeholder.svg?height=480&width=400",
-    tag: "أثاث منزلي",
-  },
-  {
-    id: 2,
-    title: "تصنيع حسب الطلب",
-    subtitle: "نُحوّل أفكارك إلى قطع أثاث فريدة",
-    cta: "اطلب تصميمك",
-    href: "#manufacturing",
-    bg: "from-[oklch(0.38_0.08_42)] to-[oklch(0.52_0.10_48)]",
-    image: "/placeholder.svg?height=480&width=400",
-    tag: "تصنيع للغير",
-  },
-  {
-    id: 3,
-    title: "استوديو التصميم الثلاثي",
-    subtitle: "شاهد أثاثك في مكانه قبل الشراء",
-    cta: "جرّب الآن",
-    href: "#studio",
-    bg: "from-[oklch(0.52_0.10_48)] to-[oklch(0.62_0.12_48)]",
-    image: "/placeholder.svg?height=480&width=400",
-    tag: "تصميم ثلاثي الأبعاد",
-  },
-];
+interface HeroSectionProps {
+  onStartStudio?: () => void;
+  onOpenStudio?: () => void;
+}
 
-export function HeroSection() {
+export function HeroSection({ onStartStudio, onOpenStudio }: HeroSectionProps) {
+  const router = useRouter();
+  const { lang } = useTamcoLang();
+  const dir = lang === "ar" ? "rtl" : "ltr";
+  const isRtl = dir === "rtl";
+
   const [current, setCurrent] = useState(0);
+  const slide = HERO_SLIDES.at(current) || HERO_SLIDES[0];
 
   useEffect(() => {
     const timer = setInterval(() => {
-      setCurrent((c) => (c + 1) % slides.length);
-    }, 4500);
+      setCurrent((c) => (c + 1) % HERO_SLIDES.length);
+    }, 6500);
     return () => clearInterval(timer);
   }, []);
 
-  const slide = slides[current];
+  const openStudio = () => {
+    onStartStudio?.();
+    onOpenStudio?.();
+    router.push("/studio");
+  };
 
   return (
-    <section className="relative overflow-hidden">
-      <div className={`relative bg-gradient-to-br ${slide.bg} min-h-[300px] flex flex-col justify-end px-5 pb-6 pt-10`}>
-        {/* Tag */}
-        <span className="inline-block self-end mb-3 px-3 py-1 bg-accent/80 text-accent-foreground text-xs font-semibold rounded-full tracking-wide">
-          {slide.tag}
-        </span>
+    <section
+      dir={dir}
+      className="relative h-full min-h-[340px] rounded-2xl overflow-hidden shadow-lg border border-[#D4AF37]/40 bg-gradient-to-br from-[#3D2415] via-[#2C1810] to-[#1D0F08] px-6 py-8 sm:px-9 sm:py-9 flex flex-col justify-between"
+    >
+      {/* إضاءة ذهبية ناعمة في الزاوية */}
+      <div className="pointer-events-none absolute -left-16 -bottom-16 h-64 w-64 rounded-full bg-[#D4AF37]/15 blur-3xl" />
 
-        {/* Text */}
-        <h1 className="text-2xl font-bold text-[oklch(0.97_0.012_80)] leading-snug text-balance mb-1">
+      {/* الشريط العلوي */}
+      <div className="relative z-10 flex items-center justify-between">
+        <span className="inline-flex items-center gap-1.5 px-3.5 py-1 bg-[#D4AF37]/15 border border-[#D4AF37]/50 text-[#F5D77F] text-xs font-bold rounded-full">
+          <Sparkles size={13} className="text-[#D4AF37]" />
+          <span>{slide.tag}</span>
+        </span>
+        <span translate="no" className="text-xs font-mono text-[#E6DCD3]/60">
+          {current + 1} / {HERO_SLIDES.length}
+        </span>
+      </div>
+
+      {/* المحتوى الرئيسي النظيف */}
+      <div className="relative z-10 my-auto py-6 max-w-xl space-y-3">
+        <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[#F9F6F0] leading-snug">
           {slide.title}
         </h1>
-        <p className="text-sm text-[oklch(0.85_0.015_70)] mb-4 leading-relaxed">
+        <p className="text-sm sm:text-base text-[#E6DCD3]/90 leading-relaxed">
           {slide.subtitle}
         </p>
 
-        <a
-          href={slide.href}
-          className="self-start inline-flex items-center gap-2 bg-[oklch(0.72_0.13_70)] text-[oklch(0.18_0.02_40)] font-semibold text-sm px-5 py-2.5 rounded-full transition-opacity hover:opacity-90 active:scale-95"
-        >
-          {slide.cta}
-          <ChevronLeft size={16} />
-        </a>
+        <div className="flex flex-wrap items-center gap-3 pt-3">
+          {slide.isStudio ? (
+            <button
+              type="button"
+              onClick={openStudio}
+              className="inline-flex items-center gap-2 bg-[#D4AF37] hover:bg-[#C5A028] text-[#2C1810] font-extrabold text-sm px-6 py-3 rounded-full shadow-md transition"
+            >
+              <span>{slide.cta}</span>
+              {isRtl ? <ChevronLeft size={16} /> : <ChevronRight size={16} />}
+            </button>
+          ) : (
+            <a
+              href={slide.href}
+              className="inline-flex items-center gap-2 bg-[#D4AF37] hover:bg-[#C5A028] text-[#2C1810] font-extrabold text-sm px-6 py-3 rounded-full shadow-md transition"
+            >
+              <span>{slide.cta}</span>
+              {isRtl ? <ChevronLeft size={16} /> : <ChevronRight size={16} />}
+            </a>
+          )}
 
-        {/* Slide indicators */}
-        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-1.5">
-          {slides.map((_, i) => (
+          <button
+            type="button"
+            onClick={openStudio}
+            className="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/20 border border-white/25 text-white font-bold text-xs sm:text-sm px-5 py-3 rounded-full transition"
+          >
+            <Sparkles size={15} className="text-[#F5D77F]" />
+            <span>ابدأ تصميم غرفتك الآن</span>
+          </button>
+        </div>
+      </div>
+
+      {/* شريط التنقل السفلي */}
+      <div className="relative z-10 flex items-center justify-between pt-2">
+        <div className="flex gap-2">
+          {HERO_SLIDES.map((_, i) => (
             <button
               key={i}
+              type="button"
               onClick={() => setCurrent(i)}
-              className={`rounded-full transition-all ${
-                i === current ? "w-6 h-2 bg-[oklch(0.72_0.13_70)]" : "w-2 h-2 bg-white/40"
+              aria-label={`Slide ${i + 1}`}
+              className={`h-1.5 rounded-full transition-all ${
+                i === current ? "w-7 bg-[#D4AF37]" : "w-2 bg-white/30 hover:bg-white/50"
               }`}
-              aria-label={`الشريحة ${i + 1}`}
             />
           ))}
         </div>
 
-        {/* Nav arrows */}
-        <button
-          onClick={() => setCurrent((c) => (c - 1 + slides.length) % slides.length)}
-          className="absolute top-1/2 left-3 -translate-y-1/2 w-8 h-8 flex items-center justify-center bg-black/20 text-white rounded-full"
-          aria-label="السابق"
-        >
-          <ChevronLeft size={18} />
-        </button>
-        <button
-          onClick={() => setCurrent((c) => (c + 1) % slides.length)}
-          className="absolute top-1/2 right-3 -translate-y-1/2 w-8 h-8 flex items-center justify-center bg-black/20 text-white rounded-full"
-          aria-label="التالي"
-        >
-          <ChevronRight size={18} />
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setCurrent((c) => (c + 1) % HERO_SLIDES.length)}
+            aria-label="Next"
+            className="w-8 h-8 flex items-center justify-center bg-white/10 hover:bg-white/20 text-white rounded-full transition"
+          >
+            {isRtl ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              setCurrent((c) => (c - 1 + HERO_SLIDES.length) % HERO_SLIDES.length)
+            }
+            aria-label="Previous"
+            className="w-8 h-8 flex items-center justify-center bg-white/10 hover:bg-white/20 text-white rounded-full transition"
+          >
+            {isRtl ? <ChevronLeft size={16} /> : <ChevronRight size={16} />}
+          </button>
+        </div>
       </div>
     </section>
   );

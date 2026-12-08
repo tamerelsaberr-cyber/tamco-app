@@ -1,108 +1,220 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import React, { useState } from "react";
+import Link from "next/link";
+import { TAMCO_CATEGORIES } from "@/app/tamcoData";
 
-// 🔐 ضع اسم مستخدم Pi الخاص بك هنا بدقة (بدون علامة @) لكي يسمح لك النظام بالدخول بصفتك المدير
-const ADMIN_PI_USERNAMES = ["tamerelsaber"]; 
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
-export default function AdminDashboard() {
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const router = useRouter();
+export default function AdminPage() {
+  const [adminSecret, setAdminSecret] = useState("");
+  const [authorized, setAuthorized] = useState(false);
+  const [uploadCategory, setUploadCategory] = useState(
+    TAMCO_CATEGORIES[0]?.slug ?? "bedrooms"
+  );
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [status, setStatus] = useState("");
+  const [isBusy, setIsBusy] = useState(false);
 
-  useEffect(() => {
-    // التحقق من صلاحية الأدمن عبر شبكة باي عند فتح الصفحة
-    if (typeof window !== "undefined" && (window as any).Pi) {
-      (window as any).Pi.authenticate(["username"], (payment: any) => {})
-        .then((auth: any) => {
-          // إذا كان اسم مستخدم باي يطابق اسمك، يسمح لك بالدخول
-          if (ADMIN_PI_USERNAMES.includes(auth.user.username)) {
-            setIsAdmin(true);
-          } else {
-            alert("عذراً، أنت لا تملك صلاحيات مدير النظام للولوج لهذه الصفحة.");
-            router.push("/"); // طرد المستخدم العادي للرئيسية
-          }
-          setLoading(false);
-        })
-        .catch((err: any) => {
-          console.error("Auth error:", err);
-          router.push("/");
-          setLoading(false);
-        });
-    } else {
-      // إذا فتحت الصفحة من متصفح عادي وليس متصفح باي
-      setLoading(false);
+  const handleUnlock = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setStatus("");
+    setIsBusy(true);
+
+    try {
+      const response = await fetch("/api/upload", {
+        method: "HEAD",
+        headers: { "x-admin-secret": adminSecret },
+        cache: "no-store",
+      });
+
+      if (!response.ok) {
+        setAuthorized(false);
+        setStatus("رمز الإدارة غير صحيح أو لم يتم إعداد صلاحية الإدارة.");
+        return;
+      }
+
+      setAuthorized(true);
+      setStatus("تم التحقق من صلاحية الإدارة.");
+    } catch {
+      setAuthorized(false);
+      setStatus("تعذر الاتصال بخادم الإدارة.");
+    } finally {
+      setIsBusy(false);
     }
-  }, [router]);
+  };
 
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-900" style={{ direction: "rtl" }}>
-        <div className="text-xl font-bold text-amber-500 animate-pulse">
-          جاري التحقق من صلاحيات الأدمن عبر شبكة Pi...
-        </div>
-      </div>
-    );
-  }
+  const handleUpload = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
 
-  // إذا لم يكن المدير، لا تعرض له أي شيء
-  if (!isAdmin) {
+    if (!adminSecret || !uploadFile) {
+      setStatus("أدخل رمز الإدارة واختر ملف صورة.");
+      return;
+    }
+
+    if (!uploadFile.type.startsWith("image/") || uploadFile.size > MAX_UPLOAD_BYTES) {
+      setStatus("يُسمح برفع الصور فقط، وبحجم لا يتجاوز 5 ميجابايت.");
+      return;
+    }
+
+    setIsBusy(true);
+    setStatus("جارٍ رفع الصورة إلى التخزين…");
+
+    try {
+      const formData = new FormData();
+      formData.append("file", uploadFile);
+      formData.append("category", uploadCategory);
+
+      const response = await fetch("/api/upload", {
+        method: "POST",
+        headers: { "x-admin-secret": adminSecret },
+        body: formData,
+      });
+
+      const result: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        const message =
+          typeof result === "object" &&
+          result !== null &&
+          "error" in result &&
+          typeof (result as { error?: unknown }).error === "string"
+            ? (result as { error: string }).error
+            : "فشل رفع الصورة.";
+        setStatus(message);
+        return;
+      }
+
+      const url =
+        typeof result === "object" &&
+        result !== null &&
+        "url" in result &&
+        typeof (result as { url?: unknown }).url === "string"
+          ? (result as { url: string }).url
+          : "";
+
+      setStatus(url ? `تم رفع الصورة بنجاح: ${url}` : "تم رفع الصورة بنجاح.");
+      setUploadFile(null);
+    } catch {
+      setStatus("تعذر الاتصال بخادم رفع الصور.");
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  if (!authorized) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-900 text-white p-4 text-center" style={{ direction: "rtl" }}>
-        <div>
-          <h2 className="text-xl font-bold text-red-500 mb-2">تنبيه أمني!</h2>
-          <p>يرجى فتح لوحة التحكم من داخل متصفح باي الرسمي باستخدام حساب المدير.</p>
-        </div>
-      </div>
+      <main
+        dir="rtl"
+        className="min-h-screen bg-stone-50 px-4 py-12 text-stone-900"
+      >
+        <section className="mx-auto max-w-md rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
+          <h1 className="mb-2 text-xl font-bold">دخول لوحة إدارة TAMCO</h1>
+          <p className="mb-5 text-sm text-stone-600">
+            أدخل رمز الإدارة للتحقق منه على الخادم.
+          </p>
+
+          <form onSubmit={handleUnlock} className="space-y-3">
+            <label htmlFor="admin-secret" className="block text-sm font-medium">
+              رمز الإدارة
+            </label>
+            <input
+              id="admin-secret"
+              type="password"
+              autoComplete="current-password"
+              value={adminSecret}
+              onChange={(event) => setAdminSecret(event.target.value)}
+              required
+              className="w-full rounded-lg border border-stone-300 px-3 py-2"
+            />
+            <button
+              type="submit"
+              disabled={isBusy}
+              className="w-full rounded-lg bg-stone-800 px-4 py-2 font-semibold text-white disabled:opacity-60"
+            >
+              {isBusy ? "جارٍ التحقق…" : "دخول"}
+            </button>
+          </form>
+
+          {status && (
+            <p role="status" className="mt-4 text-sm">
+              {status}
+            </p>
+          )}
+        </section>
+      </main>
     );
   }
 
   return (
-    <div className="min-h-screen bg-slate-900 text-slate-100 p-6" style={{ direction: "rtl" }}>
-      {/* الهيدر العلوي للأدمن */}
-      <header className="mb-8 flex flex-col md:flex-row justify-between items-start md:items-center bg-slate-800 p-4 rounded-xl border border-slate-700 gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-amber-500">لوحة تحكم إدارة TAMCO</h1>
-          <p className="text-sm text-slate-400 mt-1">مرحباً بك يا مدير النظام <span className="text-slate-200 font-bold">({ADMIN_PI_USERNAMES[0]})</span>، يمكنك الآن متابعة متجرك.</p>
-        </div>
-        <button 
-          onClick={() => router.push("/")}
-          className="bg-slate-700 text-slate-200 px-4 py-2 rounded-lg font-medium hover:bg-slate-600 transition-colors border border-slate-600"
-        >
-          العودة للمتجر الرئيسي
-        </button>
-      </header>
+    <main
+      dir="rtl"
+      className="min-h-screen bg-stone-50 px-4 py-8 text-stone-900"
+    >
+      <section className="mx-auto max-w-2xl rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
+        <header className="mb-6 flex items-center justify-between gap-4">
+          <h1 className="text-xl font-bold">لوحة إدارة TAMCO</h1>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setAuthorized(false);
+                setAdminSecret("");
+                setUploadFile(null);
+                setStatus("");
+              }}
+              className="text-sm font-semibold text-red-700 underline"
+            >
+              تسجيل الخروج
+            </button>
+            <Link href="/" className="text-sm font-semibold text-emerald-800 underline">
+              العودة للمتجر
+            </Link>
+          </div>
+        </header>
 
-      {/* إحصائيات سريعة للمتجر */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-        <div className="bg-slate-800 p-6 rounded-xl border border-slate-700 border-r-4 border-r-amber-500">
-          <div className="text-slate-400 text-sm">إجمالي مبيعات المتجر</div>
-          <div className="text-3xl font-bold text-slate-100 mt-2">0 Pi</div>
-        </div>
-        <div className="bg-slate-800 p-6 rounded-xl border border-slate-700 border-r-4 border-r-blue-500">
-          <div className="text-slate-400 text-sm">المنتجات المعروضة بالموقع</div>
-          <div className="text-3xl font-bold text-slate-100 mt-2">12 منتج</div>
-        </div>
-        <div className="bg-slate-800 p-6 rounded-xl border border-slate-700 border-r-4 border-r-emerald-500">
-          <div className="text-slate-400 text-sm">طلبات الشراء المستلمة</div>
-          <div className="text-3xl font-bold text-slate-100 mt-2">0 طلب</div>
-        </div>
-      </div>
+        <form onSubmit={handleUpload} className="space-y-4">
+          <label htmlFor="category" className="block text-sm font-medium">
+            القسم
+          </label>
+          <select
+            id="category"
+            value={uploadCategory}
+            onChange={(event) => setUploadCategory(event.target.value)}
+            className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2"
+          >
+            {TAMCO_CATEGORIES.map((category) => (
+              <option key={category.slug} value={category.slug}>
+                {category.labelAr}
+              </option>
+            ))}
+          </select>
 
-      {/* قسم إدارة منتجات الأثاث والديكور */}
-      <div className="bg-slate-800 p-6 rounded-xl border border-slate-700">
-        <div className="flex justify-between items-center mb-6">
-          <h2 className="text-xl font-bold text-slate-100">قائمة المنتجات الحالية</h2>
-          <button className="bg-amber-600 text-slate-900 px-4 py-2 rounded-lg font-bold hover:bg-amber-500 transition-colors">
-            + إضافة منتج جديد
+          <label htmlFor="image-file" className="block text-sm font-medium">
+            صورة (PNG أو JPEG أو WebP أو GIF، حتى 5 ميجابايت)
+          </label>
+          <input
+            id="image-file"
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            onChange={(event) => setUploadFile(event.target.files?.[0] ?? null)}
+            className="block w-full text-sm"
+          />
+
+          <button
+            type="submit"
+            disabled={isBusy}
+            className="w-full rounded-lg bg-emerald-800 px-4 py-2 font-semibold text-white disabled:opacity-60"
+          >
+            {isBusy ? "جارٍ الرفع…" : "رفع الصورة"}
           </button>
-        </div>
-        
-        <div className="text-center py-12 text-slate-500 border-2 border-dashed border-slate-700 rounded-xl bg-slate-850">
-          لوحة البيانات جاهزة. في الخطوة القادمة سنقوم بربط هذا الجدول بقاعدة البيانات الخاصة بك لتبدأ التحكم الفعلي بالمنتجات.
-        </div>
-      </div>
-    </div>
+        </form>
+
+        {status && (
+          <p role="status" aria-live="polite" className="mt-4 break-words text-sm">
+            {status}
+          </p>
+        )}
+      </section>
+    </main>
   );
 }

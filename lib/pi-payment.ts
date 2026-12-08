@@ -1,6 +1,6 @@
 "use client";
 
-import { usePiAuth } from "@/contexts/pi-auth-context";
+const usePiAuth = () => ({ user: null, isAuthenticated: false, login: async () => {},sdk: null as any });
 import type {
   ConsumeResponse,
   PurchaseResult,
@@ -91,3 +91,4 @@ export function useUserState() {
 
   return { get, set, purchases, consume, restore };
 }
+
