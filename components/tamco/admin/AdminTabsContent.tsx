@@ -1,4 +1,3 @@
-
 import { FinanceCurrenciesSection } from "./FinanceCurrenciesSection";
 import React from "react";
 import { MediaSection } from "./MediaSection";
@@ -17,12 +16,13 @@ import { ShippingWarrantySection } from "./ShippingWarrantySection";
 import { StaffRolesSection } from "./StaffRolesSection";
 import { ReviewsSection } from "./ReviewsSection";
 import { Studio3dSection } from "./Studio3dSection";
-import { SmartContractsSection } from "./SmartContractsSection"
-import  WorkshopsPortalSection  from "./WorkshopsPortalSection";
+import { SmartContractsSection } from "./SmartContractsSection";
+import WorkshopsPortalSection from "./WorkshopsPortalSection";
 import { PaidAdsSection } from "./PaidAdsSection";
-import {DualWalletPanel} from "./DualWalletPanel";
-export function AdminTabsContent(props: {
+import { DualWalletPanel } from "./DualWalletPanel";
+import { SocialLinksSection } from "./SocialLinksSection";
 
+export function AdminTabsContent(props: {
   tab: string;
   tabsList: readonly { id: string; label: string }[];
   setTab: (id: any) => void;
@@ -86,24 +86,23 @@ export function AdminTabsContent(props: {
 
   const sectionMap: Record<string, { label: string; node: React.ReactNode }> = {
     products: { label: "الأقسام والمنتجات", node: <MediaSection adminSecret={secret} onStatus={(m) => onAction("الأقسام والمنتجات", m)} /> },
-    
+    social_links: { label: "روابط التواصل", node: <SocialLinksSection onStatus={(m) => onAction("روابط التواصل", m)} /> },
     showrooms: { label: "معارض دمياط", node: <ShowroomsSection onStatus={(m) => onAction("معارض دمياط", m)} /> },
-   
     paid_ads: { label: "الإعلانات المدفوعة", node: <PaidAdsSection onStatus={(m) => onAction("الإعلانات المدفوعة", m)} /> },
     custom_manufacturing: { label: "التصنيع والمقاولات", node: <CustomOrdersSection onStatus={(m) => onAction("التصنيع والمقاولات", m)} /> },
-   designers: { label: "المصممون", node: <DesignersSection onStatus={(m) => onAction("المصممون", m)} /> },
-   reviews: { label: "تقييمات العملاء", node: <ReviewsSection onStatus={(m) => onAction("تقييمات العملاء", m)} /> },
-studio_3d: { label: "استوديو 3D", node: <Studio3dSection onStatus={(m) => onAction("استوديو 3D", m)} /> },
+    designers: { label: "المصممون", node: <DesignersSection onStatus={(m) => onAction("المصممون", m)} /> },
+    reviews: { label: "تقييمات العملاء", node: <ReviewsSection onStatus={(m) => onAction("تقييمات العملاء", m)} /> },
+    studio_3d: { label: "استوديو 3D", node: <Studio3dSection onStatus={(m) => onAction("استوديو 3D", m)} /> },
     ai_assistant: { label: "المساعد الذكي AI", node: <OperationsLinks group="studio_cnc" /> },
     cnc_packages: { label: "باقات وملفات CNC", node: <CncPackagesSection onStatus={(m) => onAction("باقات وملفات CNC", m)} /> },
-orders: { label: "الطلبات والمشتريات", node: <OrdersSection onStatus={(m) => onAction("الطلبات والمشتريات", m)} /> },
-   finance_currencies: { label: "المحاسبة والعملات", node: <FinanceCurrenciesSection onStatus={(m) => onAction("المحاسبة والعملات", m)} /> },
-
-  carpentry_tools: { label: "بوابة الورش والنجارين", node: <WorkshopsPortalSection /> },
+    orders: { label: "الطلبات والمشتريات", node: <OrdersSection onStatus={(m) => onAction("الطلبات والمشتريات", m)} /> },
+    finance_currencies: { label: "المحاسبة والعملات", node: <FinanceCurrenciesSection onStatus={(m) => onAction("المحاسبة والعملات", m)} /> },
+    carpentry_tools: { label: "بوابة الورش والنجارين", node: <WorkshopsPortalSection /> },
     pi_payments: { label: "مدفوعات Pi", node: <FinanceCurrenciesSection onStatus={(m) => onAction("مدفوعات Pi", m)} /> },
     smart_contracts: { label: "العقود الذكية", node: <SmartContractsSection onStatus={(m) => onAction("العقود الذكية", m)} /> },
     shipping_warranty: { label: "الشحن والضمان", node: <ShippingWarrantySection onStatus={(m) => onAction("الشحن والضمان", m)} /> },
   };
+
   const current = sectionMap[tab];
   if (!current) return null;
 

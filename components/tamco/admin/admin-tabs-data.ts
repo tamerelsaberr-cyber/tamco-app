@@ -2,6 +2,7 @@ export const ALL_ADMIN_TABS = [
   { id: "dashboard", label: "الرئيسية والبريد" },
   { id: "products", label: "الأقسام والمنتجات" },
   { id: "banners", label: "البانرات والعروض" },
+  { id: "social_links", label: "روابط التواصل" },
   { id: "showrooms", label: "معارض دمياط" },
   { id: "carpentry_tools", label: "أدوات النجارين" },
   { id: "paid_ads", label: "الإعلانات المدفوعة" },
