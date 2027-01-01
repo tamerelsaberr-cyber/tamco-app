@@ -2,219 +2,114 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { TAMCO_CATEGORIES } from "@/app/tamcoData";
-
-const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+import { AdminLogin } from "@/components/tamco/admin/AdminLogin";
+import { AdminTabsContent } from "@/components/tamco/admin/AdminTabsContent";
+import { ALL_ADMIN_TABS as TABS } from "@/components/tamco/admin/admin-tabs-data";
+import { useAdminSession } from "@/components/tamco/admin/useAdminSession";
 
 export default function AdminPage() {
-  const [adminSecret, setAdminSecret] = useState("");
-  const [authorized, setAuthorized] = useState(false);
-  const [uploadCategory, setUploadCategory] = useState(
-    TAMCO_CATEGORIES[0]?.slug ?? "bedrooms"
-  );
-  const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [status, setStatus] = useState("");
-  const [isBusy, setIsBusy] = useState(false);
+  const {
+    secret, auth, isSuper, tab, selectTab, piReady, unlocked, setUnlocked,
+    logs, addLog, pending, setPending, messages, setMessages, nowTime, login, logout
+  } = useAdminSession();
 
-  const handleUnlock = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setStatus("");
-    setIsBusy(true);
+  if (!auth) return <AdminLogin onSuccess={login} />;
 
-    try {
-      const response = await fetch("/api/upload", {
-        method: "HEAD",
-        headers: { "x-admin-secret": adminSecret },
-        cache: "no-store",
-      });
-
-      if (!response.ok) {
-        setAuthorized(false);
-        setStatus("رمز الإدارة غير صحيح أو لم يتم إعداد صلاحية الإدارة.");
-        return;
-      }
-
-      setAuthorized(true);
-      setStatus("تم التحقق من صلاحية الإدارة.");
-    } catch {
-      setAuthorized(false);
-      setStatus("تعذر الاتصال بخادم الإدارة.");
-    } finally {
-      setIsBusy(false);
-    }
-  };
-
-  const handleUpload = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-
-    if (!adminSecret || !uploadFile) {
-      setStatus("أدخل رمز الإدارة واختر ملف صورة.");
-      return;
-    }
-
-    if (!uploadFile.type.startsWith("image/") || uploadFile.size > MAX_UPLOAD_BYTES) {
-      setStatus("يُسمح برفع الصور فقط، وبحجم لا يتجاوز 5 ميجابايت.");
-      return;
-    }
-
-    setIsBusy(true);
-    setStatus("جارٍ رفع الصورة إلى التخزين…");
-
-    try {
-      const formData = new FormData();
-      formData.append("file", uploadFile);
-      formData.append("category", uploadCategory);
-
-      const response = await fetch("/api/upload", {
-        method: "POST",
-        headers: { "x-admin-secret": adminSecret },
-        body: formData,
-      });
-
-      const result: unknown = await response.json().catch(() => null);
-      if (!response.ok) {
-        const message =
-          typeof result === "object" &&
-          result !== null &&
-          "error" in result &&
-          typeof (result as { error?: unknown }).error === "string"
-            ? (result as { error: string }).error
-            : "فشل رفع الصورة.";
-        setStatus(message);
-        return;
-      }
-
-      const url =
-        typeof result === "object" &&
-        result !== null &&
-        "url" in result &&
-        typeof (result as { url?: unknown }).url === "string"
-          ? (result as { url: string }).url
-          : "";
-
-      setStatus(url ? `تم رفع الصورة بنجاح: ${url}` : "تم رفع الصورة بنجاح.");
-      setUploadFile(null);
-    } catch {
-      setStatus("تعذر الاتصال بخادم رفع الصور.");
-    } finally {
-      setIsBusy(false);
-    }
-  };
-
-  if (!authorized) {
-    return (
-      <main
-        dir="rtl"
-        className="min-h-screen bg-stone-50 px-4 py-12 text-stone-900"
-      >
-        <section className="mx-auto max-w-md rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
-          <h1 className="mb-2 text-xl font-bold">دخول لوحة إدارة TAMCO</h1>
-          <p className="mb-5 text-sm text-stone-600">
-            أدخل رمز الإدارة للتحقق منه على الخادم.
-          </p>
-
-          <form onSubmit={handleUnlock} className="space-y-3">
-            <label htmlFor="admin-secret" className="block text-sm font-medium">
-              رمز الإدارة
-            </label>
-            <input
-              id="admin-secret"
-              type="password"
-              autoComplete="current-password"
-              value={adminSecret}
-              onChange={(event) => setAdminSecret(event.target.value)}
-              required
-              className="w-full rounded-lg border border-stone-300 px-3 py-2"
-            />
-            <button
-              type="submit"
-              disabled={isBusy}
-              className="w-full rounded-lg bg-stone-800 px-4 py-2 font-semibold text-white disabled:opacity-60"
-            >
-              {isBusy ? "جارٍ التحقق…" : "دخول"}
-            </button>
-          </form>
-
-          {status && (
-            <p role="status" className="mt-4 text-sm">
-              {status}
-            </p>
-          )}
-        </section>
-      </main>
-    );
-  }
+  const sender = isSuper ? "المدير العام" : Object.values(unlocked)[0] || "موظف";
+  const alerts = pending.length + messages.filter((m) => !m.read).length;
 
   return (
-    <main
-      dir="rtl"
-      className="min-h-screen bg-stone-50 px-4 py-8 text-stone-900"
-    >
-      <section className="mx-auto max-w-2xl rounded-xl border border-stone-200 bg-white p-6 shadow-sm">
-        <header className="mb-6 flex items-center justify-between gap-4">
-          <h1 className="text-xl font-bold">لوحة إدارة TAMCO</h1>
+    <div dir="rtl" className="tamco-admin-theme min-h-screen bg-[#F7F3EB] p-4 text-right text-[#2B1E16]">
+      <div className="mx-auto max-w-5xl space-y-4">
+        <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-[#D4AF37] bg-gradient-to-l from-[#5C3D14] via-[#754E1A] to-[#5C3D14] p-3.5 text-white shadow-lg">
           <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                setAuthorized(false);
-                setAdminSecret("");
-                setUploadFile(null);
-                setStatus("");
-              }}
-              className="text-sm font-semibold text-red-700 underline"
-            >
-              تسجيل الخروج
-            </button>
-            <Link href="/" className="text-sm font-semibold text-emerald-800 underline">
-              العودة للمتجر
+            <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full border-2 border-[#F9E7A0] bg-[#3B260B] p-0.5 shadow-[0_0_15px_rgba(249,231,160,0.4)]">
+              <img src="/logo.png" alt="شعار تامكو TAMCO" className="h-full w-full rounded-full object-cover" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <p className="text-sm font-bold text-[#F9E7A0]">TAMCO ADMIN</p>
+                <span className="rounded-full bg-[#F9E7A0] px-2.5 py-0.5 text-[10px] font-bold text-[#4A300D]">
+                  {isSuper ? "المدير العام" : "بوابة الموظفين"}
+                </span>
+              </div>
+              <p className="mt-0.5 text-[11px] text-[#F5E6C8]">
+                تامكو للأثاث والديكور • {piReady ? "Pi SDK متصل" : "وضع المتصفح"}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 text-xs">
+            <Link href="/" className="rounded-full bg-[#F9E7A0] px-4 py-1.5 font-bold text-[#4A300D] transition hover:bg-white">
+              المتجر
             </Link>
+            <button onClick={logout} className="rounded-full border border-red-300/50 bg-red-950/70 px-4 py-1.5 font-bold text-red-100 transition hover:bg-red-700 hover:text-white">
+              خروج
+            </button>
           </div>
         </header>
 
-        <form onSubmit={handleUpload} className="space-y-4">
-          <label htmlFor="category" className="block text-sm font-medium">
-            القسم
-          </label>
-          <select
-            id="category"
-            value={uploadCategory}
-            onChange={(event) => setUploadCategory(event.target.value)}
-            className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2"
-          >
-            {TAMCO_CATEGORIES.map((category) => (
-              <option key={category.slug} value={category.slug}>
-                {category.labelAr}
-              </option>
-            ))}
-          </select>
-
-          <label htmlFor="image-file" className="block text-sm font-medium">
-            صورة (PNG أو JPEG أو WebP أو GIF، حتى 5 ميجابايت)
-          </label>
-          <input
-            id="image-file"
-            type="file"
-            accept="image/png,image/jpeg,image/webp,image/gif"
-            onChange={(event) => setUploadFile(event.target.files?.[0] ?? null)}
-            className="block w-full text-sm"
-          />
-
-          <button
-            type="submit"
-            disabled={isBusy}
-            className="w-full rounded-lg bg-emerald-800 px-4 py-2 font-semibold text-white disabled:opacity-60"
-          >
-            {isBusy ? "جارٍ الرفع…" : "رفع الصورة"}
-          </button>
-        </form>
+        <nav className="flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-[#C5A059]/60 bg-[#FFFDF9] p-3 text-xs shadow-sm">
+          {TABS.map((t) => {
+            const isActive = tab === t.id;
+            const isUnlocked = unlocked[t.id];
+            return (
+              <button
+                key={t.id}
+                onClick={() => selectTab(t.id)}
+                className={`flex items-center gap-2 rounded-xl px-4 py-2 font-bold transition ${
+                  isActive
+                    ? "bg-[#754E1A] text-[#F9E7A0] shadow-md ring-1 ring-[#D4AF37]"
+                    : "border border-[#C5A059]/40 bg-[#F7F3EB] text-[#4A300D] hover:border-[#754E1A] hover:bg-[#EFE6D5]"
+                }`}
+              >
+                <span>{t.label}</span>
+                {t.id === "dashboard" && alerts > 0 && (
+                  <span className="mr-1 rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] text-white">{alerts}</span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
 
         {status && (
-          <p role="status" aria-live="polite" className="mt-4 break-words text-sm">
+          <p className="rounded-xl border border-[#D4AF37] bg-[#FFFDF9] p-3 text-xs font-bold text-[#2B1E16] shadow-sm">
             {status}
           </p>
         )}
-      </section>
-    </main>
+
+        <AdminTabsContent
+          tab={tab}
+          tabsList={TABS}
+          setTab={selectTab}
+          secret={secret}
+          isSuperAdmin={isSuper}
+          unlocked={unlocked}
+          onUnlock={(id, lbl, stf, role) => {
+            setUnlocked((p) => ({ ...p, [id]: `${stf} (${role})` }));
+            addLog(stf, lbl, "فتح القسم");
+          }}
+          onAction={(lbl, msg) => {
+            if (isSuper) {
+              setStatus(`اعتماد مباشر: ${msg}`);
+              addLog("المدير العام", lbl, msg);
+            } else {
+              setPending((p) => [{ id: `${Date.now()}`, staff: sender, section: lbl, details: msg, time: nowTime() }, ...p]);
+              setStatus("أُرسل للمدير للموافقة.");
+            }
+          }}
+          pending={pending}
+          onApprove={(item) => { setPending((p) => p.filter((x) => x.id !== item.id)); setStatus("تمت الموافقة."); addLog("المدير العام", item.section, `وافق: ${item.details}`); }}
+          onReject={(item) => { setPending((p) => p.filter((x) => x.id !== item.id)); setStatus("تم الرفض."); }}
+          messages={messages}
+          sender={sender}
+          onSend={(sub, body) => { setMessages((p) => [{ id: `${Date.now()}`, sender, section: "البريد", subject: sub, body, time: nowTime(), read: isSuper }, ...p]); setStatus("تم الإرسال."); }}
+          onRead={(id) => setMessages((p) => p.map((m) => (m.id === id ? { ...m, read: true } : m)))}
+          onReply={(id, txt) => setMessages((p) => p.map((m) => (m.id === id ? { ...m, read: true, reply: txt } : m)))}
+          logs={logs}
+        />
+      </div>
+    </div>
   );
 }

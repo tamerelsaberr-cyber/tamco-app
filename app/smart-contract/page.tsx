@@ -35,11 +35,16 @@ function SmartContractContent() {
   return (
     <main className="min-h-screen bg-stone-50 py-6 px-4">
       <div className="mx-auto max-w-4xl space-y-5">
-        <div className="flex items-center justify-between print:hidden">
-          <Link href={isCnc ? "/cnc" : "/"} className="inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-100">
-            <ArrowRight className="h-4 w-4" />
-            <span>{isCnc ? "العودة لاستوديو CNC" : "العودة للرئيسية"}</span>
-          </Link>
+      <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
+          <div className="flex items-center gap-2">
+            <Link href="/admin" className="inline-flex items-center gap-2 rounded-lg bg-[#754E1A] px-4 py-2 text-sm font-bold text-[#F9E7A0] hover:bg-[#5C3A21]">
+              <ArrowRight className="h-4 w-4" />
+              <span>العودة للوحة الإدارة</span>
+            </Link>
+            <Link href={isCnc ? "/cnc" : "/"} className="inline-flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 hover:bg-stone-100">
+              <span>{isCnc ? "استوديو CNC" : "المتجر"}</span>
+            </Link>
+          </div>
           <span className="text-xs font-bold text-[#5C3A21]">🛡️ نظام العقود الذكية والتوثيق المعتمد</span>
         </div>
 

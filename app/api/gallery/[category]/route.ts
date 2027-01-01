@@ -1,14 +1,16 @@
 import { NextResponse } from "next/server";
 import fs from "fs";
 import path from "path";
-import { getCategoryImages } from "@/lib/gallery";
+import { TAMCO_CATEGORIES } from "@/app/tamcoData";
 
 export async function GET(
   _req: Request,
   { params }: { params: Promise<{ category: string }> }
 ) {
   const { category } = await params;
-  const imgDir = path.join(process.cwd(), "public", "images", category);
+  const catInfo = TAMCO_CATEGORIES.find((c) => c.slug === category);
+  const folderName = catInfo ? catInfo.folder : category;
+  const imgDir = path.join(process.cwd(), "public", "images", folderName);
   let allFiles: string[] = [];
 
   try {
@@ -16,12 +18,11 @@ export async function GET(
       allFiles = fs
         .readdirSync(imgDir)
         .filter((f) => /\.(png|jpe?g|webp|gif)$/i.test(f))
-        .map((f) => `/images/${category}/${f}`);
+        .map((f) => `/images/${folderName}/${f}`);
     }
   } catch {
     allFiles = [];
   }
 
-  const images = getCategoryImages(category, allFiles);
-  return NextResponse.json(images);
+  return NextResponse.json(allFiles);
 }

@@ -99,3 +99,54 @@ export function speakAssistantText(text: string, lang: LangCode, enabled: boolea
     audio.play().catch(() => {});
   } catch {}
 }
+// === ضوابط البند 5.1: منع التسعير المخصص والمحاسبة + التحويل الآلي للإدارة ===
+export interface AssistantGuardResult {
+  reply: string;
+  routedTo?: "الإدارة العامة" | "قسم التصميم 3D" | "المبيعات والمعارض";
+  blockedFinancial: boolean;
+}
+
+const RESTRICTED_TERMS = [
+  "احسب", "حساب", "سعر مخصص", "تسعير", "تكلفة تصنيع",
+  "عمولة", "نسبة", "صافي الربح", "محاسبة", "بكام تفصيل", "مقايسة"
+];
+
+export function enforceTamcoAssistantPolicy(
+  userQuery: string,
+  visibleCatalogPrices: Record<string, string> = {}
+): AssistantGuardResult {
+  const q = userQuery.trim();
+
+  // 1. منع المحاسبة المالية أو تسعير الشغل المخصص وتحويله فوراً للإدارة
+  if (RESTRICTED_TERMS.some((term) => q.includes(term))) {
+    return {
+      blockedFinancial: true,
+      routedTo: "الإدارة العامة",
+      reply:
+        "عذراً، غير مصرح للمساعد الذكي بإجراء أي محاسبة مالية أو تسعير أعمال مخصصة. تم تحويل طلبك آلياً إلى (الإدارة العامة) لمراجعته والرد عليك.",
+    };
+  }
+
+  // 2. التحويل الآلي لقسم التصميم عند طلب مقاسات أو 3D
+  if (q.includes("تصميم") || q.includes("3D") || q.includes("مقاس")) {
+    return {
+      blockedFinancial: false,
+      routedTo: "قسم التصميم 3D",
+      reply: "تم تحويل طلبك آلياً إلى (قسم التصميم 3D) لتنفيذ المهمة الفنية المطلوبة.",
+    };
+  }
+
+  // 3. الاقتصار على الأسعار الظاهرة للمنتجات المعروضة فقط
+  const foundItem = Object.keys(visibleCatalogPrices).find((item) => q.includes(item));
+  if (foundItem) {
+    return {
+      blockedFinancial: false,
+      reply: `السعر الظاهر للمنتج المعروض (${foundItem}): ${visibleCatalogPrices[foundItem]}.`,
+    };
+  }
+
+  return {
+    blockedFinancial: false,
+    reply: "يرجى تحديد اسم المنتج المعروض لمعرفة سعره المعلن، أو كتابة المهمة المطلوبة لتحويلك للقسم المختص.",
+  };
+}

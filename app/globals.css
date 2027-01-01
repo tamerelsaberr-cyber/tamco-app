@@ -70,3 +70,47 @@ body {
   background-color: transparent !important;
   box-shadow: none !important;
 }
+/* === هوية تامكو الذهبية الموحدة للوحة التحكم (TAMCO ADMIN) === */
+.tamco-admin-theme [class*="bg-black"],
+.tamco-admin-theme [class*="bg-zinc-9"],
+.tamco-admin-theme [class*="bg-zinc-8"],
+.tamco-admin-theme [class*="bg-neutral-9"],
+.tamco-admin-theme [class*="bg-neutral-8"],
+.tamco-admin-theme [class*="bg-slate-9"],
+.tamco-admin-theme [class*="bg-slate-8"],
+.tamco-admin-theme [class*="bg-gray-9"],
+.tamco-admin-theme [class*="bg-gray-8"],
+.tamco-admin-theme [class*="bg-[#1"],
+.tamco-admin-theme [class*="bg-[#2"] {
+  background-color: #754E1A !important;
+  color: #FFFDF9 !important;
+  border-color: #C59B27 !important;
+}
+
+.tamco-admin-theme [class*="bg-black"]:hover,
+.tamco-admin-theme [class*="bg-zinc-9"]:hover,
+.tamco-admin-theme [class*="bg-zinc-8"]:hover,
+.tamco-admin-theme [class*="bg-neutral-9"]:hover,
+.tamco-admin-theme [class*="bg-neutral-8"]:hover,
+.tamco-admin-theme [class*="bg-slate-9"]:hover,
+.tamco-admin-theme [class*="bg-slate-8"]:hover,
+.tamco-admin-theme [class*="bg-gray-9"]:hover,
+.tamco-admin-theme [class*="bg-gray-8"]:hover {
+  background-color: #5C3D14 !important;
+}
+
+.tamco-admin-theme input:not([type="checkbox"]):not([type="radio"]),
+.tamco-admin-theme select,
+.tamco-admin-theme textarea {
+  background-color: #F7F3EB !important;
+  color: #2B1E16 !important;
+  border: 1px solid rgba(197, 155, 39, 0.55) !important;
+}
+
+.tamco-admin-theme input:focus,
+.tamco-admin-theme select:focus,
+.tamco-admin-theme textarea:focus {
+  border-color: #754E1A !important;
+  box-shadow: 0 0 0 2px rgba(117, 78, 26, 0.2) !important;
+  outline: none !important;
+}
