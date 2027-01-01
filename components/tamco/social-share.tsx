@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Share2, Check, MessageCircle, Facebook, Instagram, Music2 } from "lucide-react";
+import { Share2, Check, MessageCircle, Facebook, Instagram, Music2, Youtube } from "lucide-react";
 
 interface SocialShareProps {
   title?: string;
@@ -50,6 +50,14 @@ export function SocialShare({
     );
   };
 
+  const openYouTube = () => {
+    window.open(
+      "https://youtube.com",
+      "_blank",
+      "noopener,noreferrer"
+    );
+  };
+
   const handleNativeOrSocial = async () => {
     if (typeof navigator !== "undefined" && navigator.share) {
       try {
@@ -71,7 +79,7 @@ export function SocialShare({
           <span className="text-xs text-[#8C6D59]">رابط ترويجي جاهز</span>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
           <button
             type="button"
             onClick={shareWhatsApp}
@@ -101,8 +109,17 @@ export function SocialShare({
 
           <button
             type="button"
+            onClick={openYouTube}
+            className="flex items-center justify-center gap-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-bold py-2 rounded-xl transition"
+          >
+            <Youtube className="w-3.5 h-3.5" />
+            <span>يوتيوب</span>
+          </button>
+
+          <button
+            type="button"
             onClick={handleNativeOrSocial}
-            className="flex items-center justify-center gap-1.5 bg-[#3D2414] hover:bg-[#2C1810] text-white text-xs font-bold py-2 rounded-xl transition"
+            className="col-span-2 sm:col-span-1 flex items-center justify-center gap-1.5 bg-[#3D2414] hover:bg-[#2C1810] text-white text-xs font-bold py-2 rounded-xl transition"
           >
             {copied ? (
               <>
