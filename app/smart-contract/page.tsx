@@ -49,17 +49,11 @@ function SmartContractContent() {
         <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
           <div className="flex items-center gap-2">
             <Link
-              href="/admin"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#754E1A] px-3 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm font-bold text-[#F9E7A0] hover:bg-[#5C3A21]"
+              href={isCnc ? "/cnc" : "/"}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#754E1A] px-3 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm font-bold text-[#F9E7A0] hover:bg-[#5C3A21] transition"
             >
               <ArrowRight className="h-4 w-4" />
-              <span>لوحة الإدارة</span>
-            </Link>
-            <Link
-              href={isCnc ? "/cnc" : "/"}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm font-medium text-stone-700 hover:bg-stone-100"
-            >
-              <span>{isCnc ? "استوديو CNC" : "المتجر"}</span>
+              <span>{isCnc ? "العودة لاستوديو CNC" : "العودة للمتجر"}</span>
             </Link>
           </div>
           <span className="text-[11px] sm:text-xs font-bold text-[#5C3A21]">
