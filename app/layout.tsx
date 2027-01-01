@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import { TamcoLanguageProvider } from "./TamcoLanguageprovider";
 import { PiAuthProvider } from "@/contexts/pi-auth-context";
@@ -8,6 +8,14 @@ export const metadata: Metadata = {
   title: "TAMCO Furniture & 3D Studio | Damietta, Egypt",
   description:
     "Global Smart Furniture Manufacturing & 3D Design Studio on Pi Network from Damietta, Egypt.",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
+  themeColor: "#451a03",
 };
 
 export default function RootLayout({
@@ -24,7 +32,7 @@ export default function RootLayout({
           strategy="beforeInteractive"
         />
       </head>
-      <body className="min-h-screen bg-stone-50 text-stone-900 antialiased selection:bg-amber-200">
+      <body className="min-h-screen w-full overflow-x-hidden bg-stone-50 pb-20 text-stone-900 antialiased selection:bg-amber-200">
         <PiAuthProvider>
           <TamcoLanguageProvider>
             {children}

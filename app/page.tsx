@@ -15,13 +15,14 @@ import { ManufacturingSection } from "../components/tamco/manufacturing-section"
 import { ProfileOrdersSection } from "../components/tamco/profile-orders-section";
 import { TamcoAssistant } from "../components/tamco/tamco-assistant";
 import { SocialShare } from "../components/tamco/social-share";
-import { StudioPlansGrid, STUDIO_PLANS } from "../components/tamco/studio-plans-grid";
+import { STUDIO_PLANS } from "../components/tamco/studio-plans-grid";
 import { useTamcoCart } from "../hooks/useTamcoCart";
 import { useTamcoPi } from "../hooks/useTamcoPi";
 import { useTamcoNavigation } from "../hooks/use-tamco-navigation";
 import { usePiAuth } from "../contexts/pi-auth-context";
 import { CncHeroBanner } from "../components/cnc/cnc-hero-banner";
 import { StudioPlansBanner } from "../components/tamco/studio-plans-banner";
+
 export default function HomePage() {
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
@@ -56,12 +57,13 @@ export default function HomePage() {
       }
     );
   };
-const openSmartContractWithPlan = (planIndex: number) => {
+
+  const openSmartContractWithPlan = (planIndex: number) => {
     setSelectedPlan(planIndex);
     const plan = STUDIO_PLANS[planIndex] || STUDIO_PLANS[0];
-    // الانتقال لصفحة العقد الذكي مع تمرير اسم الباقة والسعر
     window.location.href = `/smart-contract?plan=${encodeURIComponent(plan.id)}&price=${plan.pricePer}`;
   };
+
   const featuredProps: any = {
     selectedCategory: nav.selectedCategory,
     searchQuery,
@@ -70,10 +72,8 @@ const openSmartContractWithPlan = (planIndex: number) => {
     onProductClick: (product: Product) => setSelectedProduct(product),
   };
 
-  const activePlanObj = STUDIO_PLANS[selectedPlan] || STUDIO_PLANS[0];
-
   return (
-    <div className="min-h-screen bg-[#F9F6F0] text-[#5C3A21] pb-24">
+    <div className="min-h-screen w-full overflow-x-hidden bg-[#F9F6F0] text-[#5C3A21] pb-20">
       <Header
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
@@ -84,22 +84,31 @@ const openSmartContractWithPlan = (planIndex: number) => {
         onSelectTab={nav.handleTabChange}
       />
 
-      <div className="bg-[#FAF7F2] border-b border-[#D8C7B4] px-4 py-2 text-xs flex flex-wrap justify-between items-center max-w-7xl mx-auto">
+      {/* شريط حالة التصفح المضغوط للموبايل */}
+      <div className="bg-[#FAF7F2] border-b border-[#D8C7B4] px-3 py-1.5 text-[11px] sm:text-xs flex flex-col sm:flex-row gap-1.5 justify-between items-center max-w-7xl mx-auto">
         {isAuthenticated ? (
           <>
-            <span className="font-bold text-[#065439]">
-              🛡️ مرحباً {username} • أنت تتصفح الآن بنظام أعضاء شبكة Pi المعتمد
+            <span className="font-bold text-[#065439] text-center sm:text-right">
+              🛡️ مرحباً {username} • نظام أعضاء Pi المعتمد
             </span>
-            <button type="button" onClick={logoutPiAccount} className="text-red-700 font-bold hover:underline cursor-pointer">
-              الخروج لوضع العميل الخارجي (كاش)
+            <button
+              type="button"
+              onClick={logoutPiAccount}
+              className="text-red-700 font-bold hover:underline cursor-pointer text-[11px]"
+            >
+              الخروج لوضع الكاش
             </button>
           </>
         ) : (
           <>
-            <span className="font-bold text-[#3D2414]">
-              🏢 وضع التعاقد المباشر والمعارض (الأسعار النقدية بالجنيه والعملات اليومية)
+            <span className="font-bold text-[#3D2414] text-center sm:text-right leading-snug">
+              🏢 وضع التعاقد المباشر والمعارض (الأسعار النقدية)
             </span>
-            <button type="button" onClick={() => verifyPiAccount()} className="px-3 py-1 bg-[#065439] text-white font-bold rounded hover:bg-[#086e4b] transition cursor-pointer">
+            <button
+              type="button"
+              onClick={() => verifyPiAccount()}
+              className="w-full sm:w-auto px-3 py-1.5 bg-[#065439] text-white font-bold rounded-lg hover:bg-[#086e4b] transition cursor-pointer text-[11px] sm:text-xs"
+            >
               التحقق بحساب Pi للدخول لبوابة الأعضاء
             </button>
           </>
@@ -107,33 +116,33 @@ const openSmartContractWithPlan = (planIndex: number) => {
       </div>
 
       {isAuthenticated && pi.piStatus && (
-        <div className="bg-amber-500/15 border-b border-amber-500/30 px-4 py-2 text-center text-sm font-medium text-[#5C3A21]">
+        <div className="bg-amber-500/15 border-b border-amber-500/30 px-3 py-1.5 text-center text-xs font-medium text-[#5C3A21]">
           {pi.piStatus}
         </div>
       )}
 
-      <main className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-4 space-y-6">
+      <main className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 pt-3 space-y-4 sm:space-y-6">
         {nav.activeTab === "home" && (
           <>
             <PromoBanner />
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4 items-stretch">
               <HeroSection onStartStudio={nav.openStudioPage} onOpenStudio={nav.openStudioPage} />
               <PaidAdsBoard {...({ selected: nav.selectedCategory, onSelect: nav.setSelectedCategory, hasCurrency: isAuthenticated } as any)} />
             </div>
 
-            <div id="products" className="space-y-6">
+            <div id="products" className="space-y-4 sm:space-y-6">
               <FeaturedProducts {...featuredProps} />
             </div>
-<div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
-  <StudioPlansBanner selectedPlan={selectedPlan} onSelectPlan={openSmartContractWithPlan} isAuthenticated={isAuthenticated} />
-  <CncHeroBanner onOpenCncPage={nav.openCncPage} isPiMember={isAuthenticated} />
-</div>
-            
-            
-            <div id="contracts" className="space-y-6">
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4 items-stretch">
+              <StudioPlansBanner selectedPlan={selectedPlan} onSelectPlan={openSmartContractWithPlan} isAuthenticated={isAuthenticated} />
+              <CncHeroBanner onOpenCncPage={nav.openCncPage} isPiMember={isAuthenticated} />
+            </div>
+
+            <div id="contracts" className="space-y-4 sm:space-y-6">
               <ManufacturingSection />
               <TrustBar />
-              <div id="contact" className="space-y-4">
+              <div id="contact" className="space-y-3 sm:space-y-4">
                 <ContactComplaints />
                 <SocialShare />
               </div>
@@ -142,10 +151,10 @@ const openSmartContractWithPlan = (planIndex: number) => {
         )}
 
         {nav.activeTab === "catalog" && (
-          <div className="pt-2 space-y-4">
-            <div className="flex items-center justify-between bg-white px-4 py-2 rounded-xl border border-[#E6DCD3]">
+          <div className="pt-1 space-y-3">
+            <div className="flex items-center justify-between bg-white px-3 py-2 rounded-xl border border-[#E6DCD3]">
               <span className="text-xs font-bold text-[#3D2414]">
-                القسم المعروض: {nav.selectedCategory === "all" ? "جميع المنتجات" : nav.selectedCategory}
+                القسم: {nav.selectedCategory === "all" ? "جميع المنتجات" : nav.selectedCategory}
               </span>
               <button type="button" onClick={nav.resetToHome} className="text-xs font-bold text-[#05C3A2] hover:underline">
                 العودة للرئيسية
@@ -156,7 +165,7 @@ const openSmartContractWithPlan = (planIndex: number) => {
         )}
 
         {nav.activeTab === "favorites" && (
-          <div className="max-w-5xl mx-auto py-4">
+          <div className="max-w-5xl mx-auto py-2">
             <FeaturedProducts {...featuredProps} />
           </div>
         )}
